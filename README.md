@@ -1,7 +1,7 @@
 # Toon.DotNet - Toon Spec Version 3.3.2 & 4.1.1
 ---
 
-[![.NET 11.0](https://img.shields.io/badge/.NET-11.0-blue.svg)![.NET 10.0](https://img.shields.io/badge/.NET-10.0-blue.svg)![.NET 9.0](https://img.shields.io/badge/.NET-9.0-blue.svg)![.NET 8.0](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/download)
+[![.NET 11.0](https://img.shields.io/badge/.NET-11.0-blue.svg)![.NET 10.0](https://img.shields.io/badge/.NET-10.0-blue.svg)](https://dotnet.microsoft.com/download)
 [![NetStandard2.0](https://img.shields.io/badge/NetStandard2.0-blue.svg)](https://docs.microsoft.com/en-us/dotnet/standard/net-standard)
 [![.NET](https://github.com/CharlesHunt/ToonDotNet/actions/workflows/dotnet.yml/badge.svg)](https://github.com/CharlesHunt/ToonDotNet/actions/workflows/dotnet.yml)
 [![Nuget](https://img.shields.io/badge/platform-win%20|%20unix%20|%20osx-orange.svg)](https://dotnet.microsoft.com/download)
@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 ---
-Token-Oriented Object Notation (TOON) Serializer spec V3.3.2 & V4.1.1 — a compact, human-readable serialization format designed for passing structured data to Large Language Models with significantly reduced token usage. TOON shines for uniform arrays of objects and readable nested structures. Optimised for .Net 10.0 plus backwards compatible with earlier versions. Preview 7 .Net 11.0 is currently available but will change in step with the upcoming .Net 11 releases.
+Token-Oriented Object Notation (TOON) Serializer spec V3.3.2 & V4.1.1 — a compact, human-readable serialization format designed for passing structured data to Large Language Models with significantly reduced token usage. TOON shines for uniform arrays of objects and readable nested structures. Optimised for .Net 10.0 plus backwards compatible with earlier versions. RC 1 .Net 11.0 is currently available but will change in step with the upcoming .Net 11 releases.
 
 - Implements [TOON spec v4.1.1](https://github.com/toon-format/spec/releases/tag/v4.1.1) by default (`EncodeOptions.SpecVersion.V4`), with [v3.3.2](https://github.com/toon-format/spec/releases/tag/v3.3.2) available as an explicit opt-in (`.V3`) for byte-for-byte compatibility with v3-only consumers — see [Spec compliance](#spec-compliance)
 - Token-efficient alternative to JSON for LLM prompts
@@ -29,7 +29,7 @@ Token-Oriented Object Notation (TOON) Serializer spec V3.3.2 & V4.1.1 — a comp
 **Targets:** 
 .NET Standard 2.0 - maximum compatibility.
 .NET 10 - dependency free.
-.NET 11 - Preview 7 - dependency free.
+.NET 11 - RC 1 - dependency free.
 
 ---
 ## License
@@ -48,11 +48,11 @@ dotnet add package Toon.DotNet
 ```
 ---
 ## Compatibility
-- .Net11.0 - Preview 7 - dependency free
+- .Net11.0 - RC 1 - dependency free
 - .Net10.0 - dependency free
-- .Net9.0
-- .Net8.0
 - .Net Standard 2.0 (.NET Framework 4.6.1+, Mono and Unity)
+
+.NET 8 and .NET 9 are no longer built as separate targets now that they are out of support. Projects on those frameworks still install **Toon.DotNet** — NuGet resolves them to the .NET Standard 2.0 build — but that build omits the .NET 10+-only APIs noted below (e.g. `Encode(DataTable, Stream, …)`). **Toon.DotNet.CSV** and **Toon.DotNet.Excel** have no .NET Standard build, so they require .NET 10 or later.
 
 ---
 ## Spec compliance
@@ -108,7 +108,7 @@ public class User { public int Id { get; set; } public string Name { get; set; }
 - `Toon.EncodeAsync(object? value, Stream stream, EncodeOptions? options = null, Encoding? encoding = null, CancellationToken ct = default)` → `Task`
 - `Toon.DecodeAsync(Stream stream, DecodeOptions? options = null, Encoding? encoding = null, CancellationToken ct = default)` → `Task<JsonElement>`
 - `Toon.DecodeAsync<T>(Stream stream, DecodeOptions? options = null, JsonSerializerOptions? jsonOptions = null, Encoding? encoding = null, CancellationToken ct = default)` → `Task<T>`
-- `Toon.Encode(DataTable table, Stream stream, EncodeOptions? options = null, Encoding? encoding = null)` *(.NET 8+ / not available on .NET Standard 2.0)*
+- `Toon.Encode(DataTable table, Stream stream, EncodeOptions? options = null, Encoding? encoding = null)` *(.NET 10+ / not available on .NET Standard 2.0)*
 #### TextWriter / TextReader operations
 - `Toon.Encode(object? value, TextWriter writer, EncodeOptions? options = null)`
 - `Toon.Decode(TextReader reader, DecodeOptions? options = null)` → `JsonElement`
@@ -129,7 +129,7 @@ public class User { public int Id { get; set; } public string Name { get; set; }
 - `Toon.Load(string filePath, DecodeOptions? options = null)`
 #### Async file operations
 - `Toon.SaveAsync(object? value, string filePath, EncodeOptions? options = null, CancellationToken ct = default)`
-- `Toon.SaveAsync(DataTable table, string filePath, EncodeOptions? options = null, CancellationToken ct = default)` *(.NET 8+ / not available on .NET Standard 2.0)*
+- `Toon.SaveAsync(DataTable table, string filePath, EncodeOptions? options = null, CancellationToken ct = default)` *(.NET 10+ / not available on .NET Standard 2.0)*
 - `Toon.LoadAsync(string filePath, DecodeOptions? options = null, CancellationToken ct = default)` → `Task<JsonElement>`
 - `Toon.LoadAsync<T>(string filePath, DecodeOptions? options = null, JsonSerializerOptions? jsonOptions = null, CancellationToken ct = default)` → `Task<T>`
 - `Toon.FromJsonFileAsync(string jsonFilePath, EncodeOptions? options = null, CancellationToken ct = default)` → `Task<string>`
@@ -154,7 +154,7 @@ JsonElement result = Toon.Decode(ms);
 ms.Position = 0;
 var typed = Toon.Decode<UserData>(ms);
 
-// Async variants (all targets, full CancellationToken support on .NET 8+)
+// Async variants (all targets, full CancellationToken support on .NET 10+)
 using var responseStream = await httpClient.GetStreamAsync(url);
 var result = await Toon.DecodeAsync(responseStream);
 
@@ -168,7 +168,7 @@ Toon.Encode(data, stream, encoding: Encoding.Unicode);
 **Notes:**
 - Default encoding is **UTF-8** for all stream methods.
 - The stream's current position is read from / written to as-is; seek if necessary before calling.
-- Compile-time behaviour: on .NET 8+, `EncodeAsync` uses `await using` with `DisposeAsync` for a fully async flush. On .NET Standard 2.0, a sync `Flush` is issued before dispose (the buffer write is tiny and non-blocking in practice).
+- Compile-time behaviour: on .NET 10+, `EncodeAsync` uses `await using` with `DisposeAsync` for a fully async flush. On .NET Standard 2.0, a sync `Flush` is issued before dispose (the buffer write is tiny and non-blocking in practice).
 
 ---
 ### TextWriter / TextReader operations
@@ -189,7 +189,7 @@ JsonElement result = Toon.Decode(sr);
 using var sr2 = new StringReader(toon);
 var typed = Toon.Decode<UserData>(sr2);
 
-// DataTable encode direct to a Stream (.NET 8+ only)
+// DataTable encode direct to a Stream (.NET 10+ only)
 using var ms = new MemoryStream();
 Toon.Encode(dataTable, ms);
 ```
@@ -197,7 +197,7 @@ Toon.Encode(dataTable, ms);
 **Notes:**
 - `Encode(object?, TextWriter, ...)` calls `Flush()` on the writer before returning; the writer itself is left open.
 - `Decode(TextReader, ...)` reads the entire reader content via `ReadToEnd()` then delegates to the standard string decode path.
-- `Encode(DataTable, Stream, ...)` is only available on .NET 8, .NET 9, and .NET 10 (not .NET Standard 2.0).
+- `Encode(DataTable, Stream, ...)` is only available on .NET 10 and .NET 11 (not .NET Standard 2.0, which is also what .NET 8 and .NET 9 projects resolve to).
 
 ---
 ### Async file operations
@@ -210,7 +210,7 @@ await Toon.SaveAsync(data, "output.toon");
 JsonElement result = await Toon.LoadAsync("output.toon");
 var typed = await Toon.LoadAsync<UserData>("output.toon");
 
-// Save a DataTable to a TOON file asynchronously (.NET 8+)
+// Save a DataTable to a TOON file asynchronously (.NET 10+)
 var table = new DataTable();
 table.Columns.Add("id", typeof(int));
 table.Columns.Add("name", typeof(string));
@@ -228,7 +228,7 @@ using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 await Toon.SaveAsync(data, "output.toon", cancellationToken: cts.Token);
 ```
 
-**Compatibility note:** All async methods compile for .NET Standard 2.0 through .NET 10. On .NET 8+ the `CancellationToken` is forwarded to `File.ReadAllTextAsync` / `File.WriteAllTextAsync`. On .NET Standard 2.0, cancellation is accepted but not observed (the underlying `StreamReader`/`StreamWriter` APIs predate cancellable overloads).
+**Compatibility note:** All async methods compile for .NET Standard 2.0 through .NET 11. On .NET 10+ the `CancellationToken` is forwarded to `File.ReadAllTextAsync` / `File.WriteAllTextAsync`. On .NET Standard 2.0, cancellation is accepted but not observed (the underlying `StreamReader`/`StreamWriter` APIs predate cancellable overloads).
 
 ---
 ### JSON to TOON Conversion

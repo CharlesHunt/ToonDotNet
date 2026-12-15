@@ -4,7 +4,7 @@ This document summarizes the changes made to ensure the ToonFormat library compi
 
 ## Overview
 
-The project now uses conditional compilation (`#if NETSTANDARD2_0`) to provide C# 7.3-compatible code paths for NetStandard2.0 while keeping modern C# 11 features for .NET 8+.
+The project now uses conditional compilation (`#if NETSTANDARD2_0`) to provide C# 7.3-compatible code paths for NetStandard2.0 while keeping modern C# features for .NET 10+.
 
 ## Changes Made
 
@@ -18,7 +18,7 @@ The project now uses conditional compilation (`#if NETSTANDARD2_0`) to provide C
 **Changes:**
 - Replaced `required` properties with conditional compilation
 - For NETSTANDARD2_0: Regular properties without `required` modifier
-- For .NET 8+: Properties with `required` modifier
+- For .NET 10+: Properties with `required` modifier
 
 **Example:**
 ```csharp
@@ -35,7 +35,7 @@ The project now uses conditional compilation (`#if NETSTANDARD2_0`) to provide C
 
 **Changes:**
 - Replaced `is ... or ...` pattern with traditional boolean logic for NETSTANDARD2_0
-- Modern pattern matching retained for .NET 8+
+- Modern pattern matching retained for .NET 10+
 
 **Example:**
 ```csharp
@@ -53,7 +53,7 @@ The project now uses conditional compilation (`#if NETSTANDARD2_0`) to provide C
 
 **Changes:**
 - Replaced switch expressions with traditional switch statements for NETSTANDARD2_0
-- Switch expressions retained for .NET 8+
+- Switch expressions retained for .NET 10+
 
 **Example:**
 ```csharp
@@ -133,8 +133,6 @@ The project now uses conditional compilation (`#if NETSTANDARD2_0`) to provide C
 
 All target frameworks compile successfully:
 - ✅ netstandard2.0 (C# 7.3)
-- ✅ net8.0 (C# 12)
-- ✅ net9.0 (C# 13)
 - ✅ net10.0 (C# 13)
 
 All unit tests pass for all frameworks.
@@ -142,7 +140,7 @@ All unit tests pass for all frameworks.
 ## Performance Considerations
 
 - For NetStandard2.0: Minor performance differences due to `Substring()` allocations vs range operators
-- For .NET 8+: Full performance benefits of modern C# features (range operators, pattern matching)
+- For .NET 10+: Full performance benefits of modern C# features (range operators, pattern matching)
 - The conditional compilation ensures optimal code is generated for each target framework
 
 ## Maintenance Notes
