@@ -100,6 +100,17 @@ All notable changes to this project will be documented in this file. The format 
 - **Toon.DotNet.CSV** bumped to v1.7.1 to align with the core library and Excel package release
 - Core library (**Toon.DotNet**) — `Toon.SaveAsync(DataTable, string, EncodeOptions?, CancellationToken)` — async file-save overload for `DataTable`; guarded by `#if !NETSTANDARD2_0`
 
+## [4.1.1.1] - 2026-12-15
+Maintenance release of all three packages (**Toon.DotNet**, **Toon.DotNet.CSV**, **Toon.DotNet.Excel**, each `4.1.1` → `4.1.1.1`). No change to TOON behavior: the library still implements spec v4.1.1 (see `TOON_V4_4.md` for the work needed to reach v4.4).
+
+### Removed (breaking for .NET 8 / .NET 9 consumers)
+- .NET 8 and .NET 9 are no longer built, since both are out of support. Target frameworks are now: **Toon.DotNet** `net10.0`, `net10.0-browser`, `net11.0`, `netstandard2.0`; **Toon.DotNet.CSV** and **Toon.DotNet.Excel** `net10.0`, `net11.0`.
+- **Toon.DotNet** on .NET 8/9: still installs — NuGet resolves those projects to the `netstandard2.0` build (verified) — but that build omits the APIs guarded by `#if !NETSTANDARD2_0`, for example `Toon.Encode(DataTable, Stream, …)` and `Toon.SaveAsync(DataTable, …)`, and does not observe `CancellationToken` in the file/stream helpers.
+- **Toon.DotNet.CSV** and **Toon.DotNet.Excel** on .NET 8/9: can no longer be installed (NuGet error NU1202), because neither package has a `netstandard2.0` build. Consumers must move to .NET 10 or stay on `4.1.1`, the last release of these packages that targets .NET 8/9.
+
+### Security
+- `System.Text.Json` dependency raised from `10.0.12` to `10.0.16` to clear two High-severity advisories ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg), [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89)). In the published package this dependency is declared only for the `netstandard2.0` build; `net10.0`/`net11.0` consumers use the runtime's own copy, so they are protected by running a patched .NET runtime (10.0.16 or later).
+
 ## [4.1.1] - 2026-09-14
 The core library moves to the v4.x spec line: `Constants.SpecVersion` and the `Toon.DotNet` package version both move from `3.3.2` to `4.1.1`, and `EncodeOptions.SpecVersion`'s default flips from `V3` to `V4`. This is the culmination of the TOON_V4.md work plan (phases 0–5) — see that document for the full phase-by-phase history, including two design corrections made along the way (the real spec text made full-line comments unconditional rather than an opt-in flag as originally guessed; the "tabular key reordering" and "prototype keys" gap-list rows turned out to already be non-issues for this codebase) and one user-directed scope change (making `EncodeOptions.SpecVersion` actually gate output, rather than shipping v4-only encoder behavior unconditionally).
 
