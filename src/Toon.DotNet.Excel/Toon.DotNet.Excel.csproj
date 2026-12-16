@@ -18,7 +18,7 @@
     <PackageTags>toon;excel;xlsx;serialization;llm;token-efficiency</PackageTags>    
     <Title>Toon.DotNet.Excel</Title>
     <PackageIcon>hrd.png</PackageIcon>
-    <PackageVersion>4.1.1.1</PackageVersion>
+    <PackageVersion>4.1.1.2</PackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
