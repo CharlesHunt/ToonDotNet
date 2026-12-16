@@ -10,7 +10,7 @@ internal static class GapIds
     public const string H1_InvalidUtf8Throws = "gap/H1-invalid-utf8-throws-in-both-modes";
     public const string H2_StreamEncodeNoBom = "gap/H2-stream-encode-emits-no-bom";
     public const string F3_UnpairedSurrogateThrows = "gap/F3-unpaired-surrogate-throws";
-    public const string E2_OutOfRangeLexemePreserved = "gap/E2-out-of-range-number-keeps-lexeme";
+    public const string E2_NumberTokensKeepExactText = "gap/E2-number-tokens-keep-exact-text";
     public const string E2_InfinityNanAreStrings = "gap/E2-infinity-and-nan-are-strings";
     public const string F5_ExponentForm = "gap/F5-exponent-form-lowercase-signed";
     public const string G2_LengthMarkerNotEmitted = "gap/G2-length-marker-not-emitted";
@@ -56,18 +56,23 @@ internal static class Expect
 /// it is listed in <c>KnownFailures.txt</c> while the gap is open, and the suite
 /// demands its removal the moment it passes. Every test opens with a positive
 /// control so it cannot fail for an unrelated reason such as an unsupported input type.
+/// The control runs OUTSIDE the ratchet: inside it, a broken control would be swallowed
+/// as one more "expected failure" and the test would stay green without exercising the
+/// gap (demonstrated by mutation; see TOON_V4_4.md, Copilot review of #5).
 /// </summary>
 public class SpecGapTests
 {
     // H1 (§4, §14.2): ill-formed UTF-8 is an error in strict AND non-strict mode;
     // never silently replaced with U+FFFD (spec 4.4's §14.4 no longer allows it).
     [Fact]
-    public void H1_ill_formed_utf8_is_an_error_in_both_modes() =>
+    public void H1_ill_formed_utf8_is_an_error_in_both_modes()
+    {
+        // positive control, outside the ratchet: valid UTF-8 decodes
+        var good = Encoding.UTF8.GetBytes("a: xy");
+        Assert.Equal("xy", Toon.Decode(new MemoryStream(good)).GetProperty("a").GetString());
+
         SpecRatchet.Check(GapIds.H1_InvalidUtf8Throws, () =>
         {
-            var good = Encoding.UTF8.GetBytes("a: xy");
-            Assert.Equal("xy", Toon.Decode(new MemoryStream(good)).GetProperty("a").GetString()); // control
-
             var bad = new byte[] { (byte)'a', (byte)':', (byte)' ', (byte)'x', 0xFF, (byte)'y' };
             var misses = new List<string>();
             foreach (var strict in new[] { true, false })
@@ -81,15 +86,18 @@ public class SpecGapTests
 
             Expect.NoMisses(misses, "decoded ill-formed UTF-8 instead of throwing");
         });
+    }
 
     // H2 (§12): encoders MUST NOT emit a byte-order mark.
     [Fact]
-    public void H2_stream_encode_does_not_emit_a_byte_order_mark() =>
+    public void H2_stream_encode_does_not_emit_a_byte_order_mark()
+    {
+        // positive control, outside the ratchet: the string API produces the expected text
+        var viaString = Encoding.UTF8.GetBytes(Toon.Encode(new { a = 1 }));
+        Assert.Equal("a: 1", Encoding.UTF8.GetString(viaString));
+
         SpecRatchet.Check(GapIds.H2_StreamEncodeNoBom, () =>
         {
-            var viaString = Encoding.UTF8.GetBytes(Toon.Encode(new { a = 1 }));
-            Assert.Equal("a: 1", Encoding.UTF8.GetString(viaString)); // control
-
             var misses = new List<string>();
 
             using var sync = new MemoryStream();
@@ -102,6 +110,7 @@ public class SpecGapTests
 
             Expect.NoMisses(misses, "wrote EF BB BF at the start of the output");
         });
+    }
 
     private static bool HasBom(byte[] bytes) =>
         bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
@@ -109,15 +118,17 @@ public class SpecGapTests
     // F3 (§3, §13.1): a string or key containing an unpaired surrogate cannot be
     // represented in UTF-8, so encoding it is an error (never emitted or substituted).
     [Fact]
-    public void F3_unpaired_surrogates_in_values_and_keys_are_errors() =>
+    public void F3_unpaired_surrogates_in_values_and_keys_are_errors()
+    {
+        // positive control, outside the ratchet: a well-formed surrogate pair (U+1F600)
+        // round-trips, as a value and as a key (round trip, not exact text: a non-ASCII
+        // key is quoted, which is not what is under test)
+        var pair = char.ConvertFromUtf32(0x1F600);
+        var back = Toon.Decode(Toon.Encode(new Dictionary<string, object?> { ["k" + pair] = "x" + pair + "y" }));
+        Assert.Equal("x" + pair + "y", back.GetProperty("k" + pair).GetString());
+
         SpecRatchet.Check(GapIds.F3_UnpairedSurrogateThrows, () =>
         {
-            // control: a well-formed surrogate pair (U+1F600) round-trips, as a value and as a key
-            // (round trip, not exact text: a non-ASCII key is quoted, which is not what is under test)
-            var pair = char.ConvertFromUtf32(0x1F600);
-            var back = Toon.Decode(Toon.Encode(new Dictionary<string, object?> { ["k" + pair] = "x" + pair + "y" }));
-            Assert.Equal("x" + pair + "y", back.GetProperty("k" + pair).GetString());
-
             var misses = new List<string>();
             Expect.Throws(misses, "lone high surrogate in a value",
                 () => Toon.Encode(new Dictionary<string, object?> { ["a"] = "x\uD800y" }));
@@ -127,32 +138,56 @@ public class SpecGapTests
                 () => Toon.Encode(new Dictionary<string, object?> { ["k\uDC00"] = 1 }));
             Expect.NoMisses(misses, "encoded an unpaired surrogate instead of throwing");
         });
+    }
 
     // E2 (§4) with decision 4 in TOON_V4_4.md: a token matching the number grammar always
-    // decodes as a JSON number that keeps its exact text. Out-of-range values survive
-    // intact; the caller meets the overflow at GetDouble()/GetInt64(), not inside Decode.
+    // decodes as a JSON number that keeps its exact text, whether or not it fits a double.
+    // Two distinct failures are covered, and a fix for one must not hide the other:
+    //  * out of range (1e999, 99999999999999999999): today a crash / a lossy 1E+20;
+    //  * in range but not exactly representable (9.99, 3.14, 0.1): today re-rendered through
+    //    G17 as 9.9900000000000002 and so on. SpecJson compares numbers as doubles, so the
+    //    fixtures accept these; only an exact-text assertion like this one can see the loss.
+    // The caller meets any overflow at GetInt64()/GetDecimal() (which throw) or must check
+    // double.IsFinite after GetDouble() (which does not throw), not inside Decode.
     [Fact]
-    public void E2_number_tokens_outside_double_range_keep_their_lexeme() =>
-        SpecRatchet.Check(GapIds.E2_OutOfRangeLexemePreserved, () =>
-        {
-            Assert.Equal("1.5", Toon.Decode("a: 1.5").GetProperty("a").GetRawText()); // control
+    public void E2_number_tokens_keep_their_exact_text()
+    {
+        // positive control, outside the ratchet: a token the library already preserves
+        Assert.Equal("1.5", Toon.Decode("a: 1.5").GetProperty("a").GetRawText());
 
-            foreach (var token in new[] { "1e999", "-1e999", "99999999999999999999" })
+        SpecRatchet.Check(GapIds.E2_NumberTokensKeepExactText, () =>
+        {
+            var misses = new List<string>();
+            foreach (var token in new[] { "1e999", "-1e999", "99999999999999999999", "9.99", "3.14", "0.1" })
             {
-                var value = Toon.Decode("a: " + token).GetProperty("a");
-                Assert.Equal(JsonValueKind.Number, value.ValueKind);
-                Assert.Equal(token, value.GetRawText());
+                try
+                {
+                    var value = Toon.Decode("a: " + token).GetProperty("a");
+                    if (value.ValueKind != JsonValueKind.Number)
+                        misses.Add($"{token} -> {value.ValueKind}");
+                    else if (value.GetRawText() != token)
+                        misses.Add($"{token} -> {value.GetRawText()}");
+                }
+                catch (Exception e)
+                {
+                    misses.Add($"{token} -> throws {e.GetType().Name}");
+                }
             }
+
+            Expect.NoMisses(misses, "number tokens did not keep their exact text");
         });
+    }
 
     // E2 (§4): Infinity and NaN are not number tokens, so they are plain strings
     // (today they pass double.TryParse and crash with JsonReaderException).
     [Fact]
-    public void E2_infinity_and_nan_decode_as_strings() =>
+    public void E2_infinity_and_nan_decode_as_strings()
+    {
+        // positive control, outside the ratchet: an ordinary unquoted string decodes
+        Assert.Equal("hello", Toon.Decode("a: hello").GetProperty("a").GetString());
+
         SpecRatchet.Check(GapIds.E2_InfinityNanAreStrings, () =>
         {
-            Assert.Equal("hello", Toon.Decode("a: hello").GetProperty("a").GetString()); // control
-
             foreach (var token in new[] { "Infinity", "-Infinity", "NaN" })
             {
                 var value = Toon.Decode("a: " + token).GetProperty("a");
@@ -160,33 +195,40 @@ public class SpecGapTests
                 Assert.Equal(token, value.GetString());
             }
         });
+    }
 
     // F5 (§2): outside [1e-6, 1e21) an encoder MAY use exponent notation and SHOULD use a
     // lowercase `e` with an explicit exponent sign for byte-for-byte determinism.
     // This is a SHOULD, not a MUST; today 1e-7 encodes as `1e-07`.
     [Fact]
-    public void F5_exponent_notation_is_lowercase_with_explicit_sign_and_no_padding() =>
+    public void F5_exponent_notation_is_lowercase_with_explicit_sign_and_no_padding()
+    {
+        // positive controls, outside the ratchet: ordinary and edge-of-range decimals
+        Assert.Equal("a: 0.1", Toon.Encode(new { a = 0.1 }));
+        Assert.Equal("a: 0.000001", Toon.Encode(new { a = 1e-6 })); // lower edge of the canonical decimal range
+
         SpecRatchet.Check(GapIds.F5_ExponentForm, () =>
         {
-            Assert.Equal("a: 0.1", Toon.Encode(new { a = 0.1 })); // control
-            Assert.Equal("a: 0.000001", Toon.Encode(new { a = 1e-6 })); // lower edge of canonical decimal range
-
             Assert.Equal("a: 1e-7", Toon.Encode(new { a = 1e-7 }));
             Assert.Equal("a: 1e+21", Toon.Encode(new { a = 1e21 }));
         });
+    }
 
     // G2 (§6, removed in spec 2.0): the `[#N]` length marker no longer exists.
     // EncodeOptions.LengthMarker will become [Obsolete] and stop emitting it
     // (TOON_V4_4.md phase 6); add a #pragma warning disable CS0618 here at that point.
     [Fact]
-    public void G2_length_marker_option_does_not_change_the_output() =>
+    public void G2_length_marker_option_does_not_change_the_output()
+    {
+        // positive control, outside the ratchet: default options give the plain header
+        var input = new { a = new[] { 1, 2 } };
+        Assert.Equal("a[2]: 1,2", Toon.Encode(input));
+
         SpecRatchet.Check(GapIds.G2_LengthMarkerNotEmitted, () =>
         {
-            var input = new { a = new[] { 1, 2 } };
-            Assert.Equal("a[2]: 1,2", Toon.Encode(input)); // control
-
             Assert.Equal("a[2]: 1,2", Toon.Encode(input, new EncodeOptions { LengthMarker = '#' }));
         });
+    }
 
     // Culture guard: no fixture's outcome may depend on the thread's culture (A7 and the
     // wider InvariantCulture hygiene). sv-SE (U+2212 as the minus sign), de-DE/fr-FR

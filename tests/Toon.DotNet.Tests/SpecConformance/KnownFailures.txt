@@ -138,7 +138,7 @@ encode/whitespace#2  P5 F1 §7.2 leaves non-ASCII whitespace unquoted
 
 # ---- Supplementary gap tests (SpecGapTests.cs) ---------------------------------------------
 gap/E2-infinity-and-nan-are-strings  P4 E2 Infinity/NaN decode as strings (today: JsonReaderException)
-gap/E2-out-of-range-number-keeps-lexeme  P4 E2 1e999 and 99999999999999999999 keep their exact text (today: crash / lossy)
+gap/E2-number-tokens-keep-exact-text  P4 E2 number tokens keep their exact text: 1e999 and 99999999999999999999 (today: crash / lossy 1E+20) and in-range 9.99, 3.14, 0.1 (today: 9.9900000000000002 ...)
 gap/F3-unpaired-surrogate-throws  P5 F3 unpaired surrogate in a value or key is an encode error
 gap/F5-exponent-form-lowercase-signed  P5 F5 1e-7 not 1e-07 (spec SHOULD, not MUST)
 gap/H1-invalid-utf8-throws-in-both-modes  P6 H1 non-strict stream decode must throw, not substitute U+FFFD
