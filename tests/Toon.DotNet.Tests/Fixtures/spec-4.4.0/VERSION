@@ -1,0 +1,16 @@
+TOON specification conformance fixtures
+=======================================
+
+Source:   https://github.com/toon-format/spec  (tests/fixtures/{decode,encode}/*.json)
+Tag:      v4.4.0
+Commit:   d09c3d33e37389345a74bd96981eb96dd9be6c5e
+License:  MIT (see LICENSE in this directory; Copyright (c) 2025-PRESENT Johann Schopplich)
+
+The files under decode/ and encode/ are copies of the upstream files at that
+tag, byte-identical when downloaded (this repo's .gitattributes `text=auto` may
+normalize line endings on checkout, which does not affect the JSON). Do not
+edit them. To move to a newer spec release, replace both
+directories wholesale from the new tag, update this file, and re-seed
+SpecConformance/KnownFailures.txt (the ratchet fails on any difference).
+
+Used by: tests/Toon.DotNet.Tests/SpecConformance/. Plan: TOON_V4_4.md.

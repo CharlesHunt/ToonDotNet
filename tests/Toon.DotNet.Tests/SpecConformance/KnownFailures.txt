@@ -1,0 +1,151 @@
+# Known spec-conformance failures: the ratchet (see SpecRatchet.cs and TOON_V4_4.md).
+#
+# One id per line; everything after the id is commentary: P<phase> <gap groups> §<spec section> <case name>.
+# A case listed here must still fail; a case NOT listed here must pass. The suite fails on either mismatch,
+# so this list can only shrink. Remove a line in the same change that makes its case pass.
+#
+# Seeded 2026-12-15 against spec fixtures v4.4.0 (commit d09c3d3): 127 fixture cases (107 decode, 20 encode)
+# plus the supplementary gap tests below. Phase sizes: P1=15 P2=57 P3=32 P4=3 P5=20.
+
+# ---- Spec fixtures -----------------------------------------------------------------------
+decode/blank-lines#16  P1 A5 §12 accepts blank line between header and first list item
+decode/blank-lines#17  P1 A5 §12 accepts blank line between header and first tabular row
+decode/blank-lines#18  P1 A5 §12 accepts blank line between header and first entry row
+decode/blank-lines#22  P1 A4 §14.2 throws on a tab-only line, which is not blank
+decode/comments#11  P1 A4 §5.1 decodes tab-indented hash row as data in non-strict mode
+decode/delimiters#24  P1 A7 §1.2 matches a delimiter, colon, space, or comment marker followed by a combining mark as syntax
+decode/indentation-errors#11  P1 A4 §14.4 counts every tab and space of mixed indentation in non-strict mode
+decode/indentation-errors#23  P1 A3 §8 throws on an indented first line
+decode/objects#37  P1 A2 §6 reads an NBSP before a quote, bracket segment, or nested field group as part of the name
+decode/root-form#10  P1 A3 §5 throws on an indented root array header
+decode/root-form#12  P1 A3 §8 throws on a whole document indented by one level in non-strict mode
+decode/root-form#9  P1 A3 §5 throws on an indented root primitive in non-strict mode
+decode/whitespace#11  P1 A1 §12 strips a leading byte-order mark
+decode/whitespace#16  P1 A1 §12 keeps a byte-order mark after the document start as content
+decode/whitespace#17  P1 A1 §12 removes a byte-order mark before a comment line
+decode/arrays-primitive#16  P2 B2 §6 keeps a header whose length exceeds integer range in non-strict mode
+decode/arrays-tabular#10  P2 B6 §9.3 parses nested field groups with the pipe delimiter
+decode/arrays-tabular#20  P2 B6 §9.3 parses an unquoted colon after the active delimiter in a tabular row as data
+decode/arrays-tabular#23  P2 B3 §6 unescapes a quoted field name
+decode/delimiters#10  P2 B6 §11 parses root-level array of objects with tab delimiter
+decode/delimiters#11  P2 B6 §11 parses root-level array of objects with pipe delimiter
+decode/delimiters#17  P2 B6 §11 does not require quoting commas with tab delimiter
+decode/delimiters#2  P2 B6 §11 parses tabular arrays with tab delimiter
+decode/delimiters#21  P2 B6 §11 parses tabular headers with keys containing a delimiter
+decode/delimiters#3  P2 B6 §11 parses tabular arrays with pipe delimiter
+decode/objects-keyed#3  P2 B6 §9.5 parses keyed headers with the pipe and tab delimiters
+decode/objects#10  P2 B1 §5.2 parses an unquoted field value starting with a bracket segment as a string
+decode/objects#11  P2 B1 §4 parses quoted object value shaped like a count-matching inline array header
+decode/objects#12  P2 B1 §5.2 parses unquoted values shaped like inline or tabular array headers after the key
+decode/objects#13  P2 B1 §5.2 parses quoted object value with bracket text and a later colon
+decode/objects#44  P2 B1 §7.4 parses a quoted key followed by spaces before the colon
+decode/objects#49  P2 B1 §5.2 parses keys whose closed mid-token quote span hides a colon or a bracket segment, or precedes one
+decode/root-form#11  P2 B1 §5.2 parses a root primitive whose bracket segment and colon follow an unclosed quote
+decode/validation-errors#10  P2 B6 §11.2 throws on row width mismatch when rows use a different delimiter than the active delimiter
+decode/validation-errors#11  P2 B2 §6 throws on extra brackets between bracket segment and colon
+decode/validation-errors#12  P2 B2 §6 throws on text between bracket segment and colon
+decode/validation-errors#16  P2 B1 §5.2 throws on a header line with an unclosed bracket segment
+decode/validation-errors#17  P2 B1 §5.2 throws on a keyed header line without its colon
+decode/validation-errors#18  P2 B1 §5.2 throws on a keyed header line without its colon in non-strict mode
+decode/validation-errors#28  P2 B2 §6 throws on whitespace between bracket segment and colon
+decode/validation-errors#29  P2 B2 §6 throws on whitespace between bracket segment and field list
+decode/validation-errors#30  P2 B2 §6 throws on whitespace between a field list and the header colon
+decode/validation-errors#35  P2 B3 §14.2 throws on empty field list
+decode/validation-errors#37  P2 B3 §14.2 throws on unmatched brace in field list
+decode/validation-errors#38  P2 B3 §6 throws on an unmatched closing brace after a field list
+decode/validation-errors#39  P2 B3 §9.3 throws on duplicate field names at the same field-list level in strict mode
+decode/validation-errors#48  P2 B4 §14.2 throws on inline content after a keyed header colon
+decode/validation-errors#54  P2 B5 §6 throws on keyless array header in object field position
+decode/validation-errors#55  P2 B5 §6 throws on keyless array header in object field position in non-strict mode
+decode/validation-errors#56  P2 B5 §6 throws on keyless array header after a depth-0 field
+decode/validation-errors#57  P2 B5 §6 throws on keyless array header as a later field of a list-item object
+decode/validation-errors#58  P2 B5 §6 throws on keyless fields-bearing header as list item
+decode/validation-errors#59  P2 B5 §6 throws on keyless fields-bearing header as list item in non-strict mode
+decode/validation-errors#60  P2 B4 §6 throws on inline content after tabular header
+decode/validation-errors#61  P2 B4 §6 throws on a fields-bearing header with inline content in non-strict mode
+decode/validation-errors#62  P2 B4 §6 throws on a fields-bearing header with inline content after a list-item hyphen in non-strict mode
+decode/validation-errors#63  P2 B4 §6 throws on inline content after root tabular header
+decode/validation-errors#64  P2 B4 §6 throws on a tab after a fields-bearing header's colon
+decode/validation-errors#65  P2 B2 §6 throws on whitespace between a key and its bracket segment
+decode/validation-errors#66  P2 B2 §6 throws on a space before the bracket segment in non-strict mode
+decode/validation-errors#67  P2 B2 §6 throws on a tab between a key and its bracket segment
+decode/validation-errors#68  P2 B3 §9.3 throws on duplicate field names inside a nested field group
+decode/validation-errors#72  P2 B2 §6 throws on the removed [#N] length marker in a root header
+decode/validation-errors#73  P2 B2 §6 throws on the removed [#N] length marker in a field header
+decode/validation-errors#74  P2 B2 §6 throws on the removed [#N] length marker in a keyless list-item header
+decode/validation-errors#75  P2 B2 §6 throws on the removed [#N] length marker in a list-item first-field header
+decode/validation-errors#82  P2 B6 §6 throws on a header delimiter mismatch inside a nested field group that row widths do not expose
+decode/validation-errors#83  P2 B6 §6 throws on a tab field list after a pipe delimiter symbol in non-strict mode
+decode/validation-errors#84  P2 B6 §6 throws on a pipe field list after a bracket segment without a delimiter symbol in non-strict mode
+decode/validation-errors#90  P2 B3 §6 throws on an empty field entry
+decode/validation-errors#91  P2 B3 §6 throws on a space between a field name and its nested field group
+decode/validation-errors#92  P2 B3 §6 throws on a nested field group without a name
+decode/arrays-nested#1  P3 D1 §9.4 parses list arrays with empty items
+decode/arrays-nested#18  P3 C1 §14.4 keeps every list item when the count mismatches in non-strict mode
+decode/arrays-nested#2  P3 D2 §10 parses list arrays with deeply nested objects
+decode/arrays-nested#21  P3 D2 §10 parses an empty object as the first field of a list-item object
+decode/arrays-nested#24  P3 C1 §14.4 keeps list items under a legacy [0] header in non-strict mode
+decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
+decode/arrays-primitive#15  P3 E1 §9.3 decodes the inline element [] as a string, not an empty array
+decode/arrays-tabular#15  P3 C1 §14.4 keeps every row when the count mismatches in non-strict mode
+decode/arrays-tabular#18  P3 C2 §14.1 throws on a row missing a nested field group's cells in non-strict mode
+decode/arrays-tabular#19  P3 C2 §14.1 throws on a row with more cells than fields in non-strict mode
+decode/indentation-errors#20  P3 C3 §8 throws on an over-indented line under a primitive field in non-strict mode
+decode/indentation-errors#21  P3 C3 §8 throws on an over-indented line after tabular rows in non-strict mode
+decode/indentation-errors#22  P3 C3 §8 throws on an over-indented line after keyed entry rows in non-strict mode
+decode/indentation-errors#24  P3 C4 §14.4 adopts the depth of a jumped first line in non-strict mode
+decode/indentation-errors#25  P3 C4 §14.4 throws on a line above the adopted depth in non-strict mode
+decode/indentation-errors#26  P3 C4 §14.4 throws on a line above the adopted entry depth in non-strict mode
+decode/indentation-errors#27  P3 C4 §14.4 throws on a line above the adopted row depth in non-strict mode
+decode/indentation-errors#28  P3 C3 §8 throws on an over-indented line under a primitive list item in non-strict mode
+decode/indentation-errors#29  P3 C3 §9.4 throws on a non-list-item line at item depth in non-strict mode
+decode/indentation-errors#30  P3 C3 §14.4 throws on an over-indented line under a list-item field in non-strict mode
+decode/indentation-errors#31  P3 C3 §14.4 throws on an over-indented line under a list-item inline array in non-strict mode
+decode/objects-keyed#11  P3 D3 §10 parses a keyed header on a hyphen line
+decode/objects-keyed#15  P3 C2 §9.5 throws on an entry-depth line without a colon in non-strict mode
+decode/objects-keyed#16  P3 C2 §14.1 throws on an entry row with fewer cells than fields in non-strict mode
+decode/objects-keyed#8  P3 E1 §9.5 decodes the cell token [] as a string, not an empty array
+decode/root-form#6  P3 C3 §5 throws on trailing content after a root array in non-strict mode
+decode/validation-errors#32  P3 C5 §14.3 throws on duplicate keys within a list-item object in strict mode
+decode/validation-errors#51  P3 C5 §14.3 throws on a list-item first-field header key repeated by a later header
+decode/validation-errors#70  P3 C3 §5.2 throws on a bare token line inside an array scope in non-strict mode
+decode/validation-errors#81  P3 C2 §9.3 throws on a key-value line at row depth inside a tabular array
+decode/validation-errors#98  P3 C2 §9.3 throws on a key-value line among tabular rows that breaks the declared count
+decode/whitespace#12  P3 D1 §12 treats a hyphen followed by trailing spaces as the bare marker
+decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings
+decode/numbers#11  P4 E2 §4 treats leading-plus tokens in array as strings
+decode/numbers#12  P4 E2 §4 treats Infinity, NaN, and case variants of literals as strings
+encode/arrays-nested#11  P5 D4 §9.4 uses list form for a tabular-eligible array in list-item position
+encode/arrays-nested#7  P5 G1 §9.1 encodes empty root-level array
+encode/arrays-objects#2  P5 D2 §10 uses list form for objects containing arrays of arrays
+encode/arrays-objects#4  P5 D2 §10 uses list form for nested object arrays with mismatched keys
+encode/arrays-objects#5  P5 G1 §10 places empty arrays on the hyphen line when first and at field depth when later
+encode/arrays-primitive#1  P5 G1 §9.1 encodes empty arrays
+encode/arrays-primitive#2  P5 F4 §9.1 encodes empty string keys for inline arrays
+encode/arrays-primitive#3  P5 F4,G1 §9.1 encodes empty string keys for empty arrays
+encode/arrays-tabular#10  P5 B6 §9.3 uses the active delimiter inside nested field groups
+encode/arrays-tabular#5  P5 F4 §9.3 encodes tabular arrays with empty string keys
+encode/delimiters#13  P5 B6 §11 does not quote commas in tabular values with tab delimiter
+encode/delimiters#3  P5 B6 §11 encodes tabular arrays with tab delimiter
+encode/delimiters#4  P5 B6 §11 encodes tabular arrays with pipe delimiter
+encode/delimiters#6  P5 G3 §11 encodes nested arrays with pipe delimiter
+encode/objects-keyed#11  P5 D3 §10 emits a keyed header on the hyphen line when it is the first field of a list item
+encode/objects-keyed#4  P5 B6 §9.5 uses the active delimiter in keyed headers and entry-row cells
+encode/objects#30  P5 F1 §7.2 keeps strings that only resemble numbers or literals, a leading byte-order mark, or DEL unquoted
+encode/primitives#13  P5 F1 §7.2 keeps a string with an interior hyphen or hash unquoted
+encode/primitives#37  P5 F2 §7.2 quotes a root string starting with U+FEFF
+encode/whitespace#2  P5 F1 §7.2 leaves non-ASCII whitespace unquoted
+
+# ---- Supplementary gap tests (SpecGapTests.cs) ---------------------------------------------
+gap/E2-infinity-and-nan-are-strings  P4 E2 Infinity/NaN decode as strings (today: JsonReaderException)
+gap/E2-out-of-range-number-keeps-lexeme  P4 E2 1e999 and 99999999999999999999 keep their exact text (today: crash / lossy)
+gap/F3-unpaired-surrogate-throws  P5 F3 unpaired surrogate in a value or key is an encode error
+gap/F5-exponent-form-lowercase-signed  P5 F5 1e-7 not 1e-07 (spec SHOULD, not MUST)
+gap/H1-invalid-utf8-throws-in-both-modes  P6 H1 non-strict stream decode must throw, not substitute U+FFFD
+gap/H2-stream-encode-emits-no-bom  P6 H2 Encode(Stream)/EncodeAsync write EF BB BF
+gap/G2-length-marker-not-emitted  P6 G2 EncodeOptions.LengthMarker still emits [#N]
+
+# ---- Found while building this harness; NOT in the spec 4.4 plan ---------------------------
+# LiteralUtils.TryParseNumber re-serializes ints with a bare ToString() (LiteralUtils.cs lines 93, 100), so under a
+# culture whose minus sign is U+2212 (sv-SE, nb-NO, fi-FI, ...) decoding any negative integer throws JsonReaderException.
+gap/culture-sv-SE  unscheduled: decode/primitives#13 (-7) and decode/objects-keyed#2 (-100) crash under sv-SE
