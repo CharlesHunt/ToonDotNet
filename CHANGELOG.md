@@ -100,6 +100,20 @@ All notable changes to this project will be documented in this file. The format 
 - **Toon.DotNet.CSV** bumped to v1.7.1 to align with the core library and Excel package release
 - Core library (**Toon.DotNet**) — `Toon.SaveAsync(DataTable, string, EncodeOptions?, CancellationToken)` — async file-save overload for `DataTable`; guarded by `#if !NETSTANDARD2_0`
 
+## [4.1.1.3] - 2026-12-16
+Patch release of all three packages (**Toon.DotNet**, **Toon.DotNet.CSV**, **Toon.DotNet.Excel**, each `4.1.1.2` → `4.1.1.3`). No change to encoder output; the library still implements spec v4.1.1. All three fixes are cases where the library could not read what it had written.
+
+### Fixed
+- **A nested object as the first field of an object in a list was not read back.** `[{"p":{"x":1},"id":2}]` threw, and `[{"p":{},"id":2}]` **silently returned `[{"p":{"id":2}}]`**: the next field was moved inside the empty object, with no error. The encoder wrote the content two levels below the `- ` line, as spec §10 requires, but the decoder looked one level below. Seen in `1.7.3`, `3.3.2`, `4.1.1` and `4.1.1.2`.
+- **An empty object in a list was not read back.** `[{}]` is written with a bare `-`, which the decoder did not accept: `4.1.1` and `4.1.1.2` threw, `1.7.3` and `3.3.2` returned wrong data. A `-` with lines nested under it is still an error.
+- **A table column name containing a double quote threw on decode** (`[{"x\"y":8}]`). The search for the end of the field list ignored the backslash escape. `3.3.2` reads it; `4.1.1.2` does not.
+
+Documents written by earlier versions were encoded correctly and now decode correctly. Data that was already decoded with the empty-object defect and saved again is not repaired.
+
+Four spec conformance fixtures now pass (`decode/arrays-nested#1`, `#2`, `#21`, `decode/arrays-tabular#23`); 119 of the 564 remain on the known-failures list (`TOON_V4_4.md`).
+
+### Verification
+- New tests `ListItemFirstFieldObjectRoundTripTests` and `SelfRoundTripTests`, including a fixed-seed random round trip (5,000 documents under each of four encoder settings).
 ## [4.1.1.2] - 2026-12-16
 Patch release of all three packages (**Toon.DotNet**, **Toon.DotNet.CSV**, **Toon.DotNet.Excel**, each `4.1.1.1` → `4.1.1.2`). No change to the TOON grammar or to encoder output; the library still implements spec v4.1.1.
 

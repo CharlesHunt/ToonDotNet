@@ -8,6 +8,10 @@
 # plus the supplementary gap tests below. Phase sizes: P1=15 P2=57 P3=32 P4=3 P5=20.
 # 2026-12-16 (4.1.1.2): decode/objects#10-#13 removed (a '[' inside a value no longer starts a header);
 # now 123 fixture cases (103 decode, 20 encode); phase sizes P1=15 P2=53 P3=32 P4=3 P5=20.
+# 2026-12-16 (4.1.1.3): decode/arrays-nested#2 and #21 removed (object as a list item's first field);
+# now 121 fixture cases (101 decode, 20 encode); phase sizes P1=15 P2=53 P3=30 P4=3 P5=20.
+# 2026-12-16 (4.1.1.3): decode/arrays-nested#1 (bare "-" item) and decode/arrays-tabular#23 (quoted
+# column name) removed; now 119 fixture cases (99 decode, 20 encode); phase sizes P1=15 P2=52 P3=29 P4=3 P5=20.
 
 # ---- Spec fixtures -----------------------------------------------------------------------
 decode/blank-lines#16  P1 A5 §12 accepts blank line between header and first list item
@@ -28,7 +32,6 @@ decode/whitespace#17  P1 A1 §12 removes a byte-order mark before a comment line
 decode/arrays-primitive#16  P2 B2 §6 keeps a header whose length exceeds integer range in non-strict mode
 decode/arrays-tabular#10  P2 B6 §9.3 parses nested field groups with the pipe delimiter
 decode/arrays-tabular#20  P2 B6 §9.3 parses an unquoted colon after the active delimiter in a tabular row as data
-decode/arrays-tabular#23  P2 B3 §6 unescapes a quoted field name
 decode/delimiters#10  P2 B6 §11 parses root-level array of objects with tab delimiter
 decode/delimiters#11  P2 B6 §11 parses root-level array of objects with pipe delimiter
 decode/delimiters#17  P2 B6 §11 does not require quoting commas with tab delimiter
@@ -78,10 +81,7 @@ decode/validation-errors#84  P2 B6 §6 throws on a pipe field list after a brack
 decode/validation-errors#90  P2 B3 §6 throws on an empty field entry
 decode/validation-errors#91  P2 B3 §6 throws on a space between a field name and its nested field group
 decode/validation-errors#92  P2 B3 §6 throws on a nested field group without a name
-decode/arrays-nested#1  P3 D1 §9.4 parses list arrays with empty items
 decode/arrays-nested#18  P3 C1 §14.4 keeps every list item when the count mismatches in non-strict mode
-decode/arrays-nested#2  P3 D2 §10 parses list arrays with deeply nested objects
-decode/arrays-nested#21  P3 D2 §10 parses an empty object as the first field of a list-item object
 decode/arrays-nested#24  P3 C1 §14.4 keeps list items under a legacy [0] header in non-strict mode
 decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
 decode/arrays-primitive#15  P3 E1 §9.3 decodes the inline element [] as a string, not an empty array

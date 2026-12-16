@@ -18,7 +18,7 @@
     <PackageTags>toon;csv;serialization;llm;token-efficiency</PackageTags>
     <Title>Toon.DotNet.CSV</Title>
     <PackageIcon>hrd.png</PackageIcon>
-    <PackageVersion>4.1.1.2</PackageVersion>
+    <PackageVersion>4.1.1.3</PackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
