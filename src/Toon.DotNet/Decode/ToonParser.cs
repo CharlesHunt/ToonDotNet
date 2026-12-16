@@ -53,6 +53,15 @@ internal static class ToonParser
         {
             // Unquoted key - find first bracket
             bracketStart = content.IndexOf(Constants.OpenBracket);
+
+            // An unquoted key cannot contain ':', so a colon that comes before the first
+            // '[' ends the key and makes this a key-value line (spec §6). Without this,
+            // a '[' inside the VALUE (e.g. a: "[1]: x", whose quoted text the encoder
+            // wrote correctly) was taken as a header and the key came back mangled or
+            // the decode threw.
+            int firstColon = content.IndexOf(Constants.Colon);
+            if (bracketStart != -1 && firstColon != -1 && firstColon < bracketStart)
+                return null;
         }
 
         if (bracketStart == -1)

@@ -100,6 +100,17 @@ All notable changes to this project will be documented in this file. The format 
 - **Toon.DotNet.CSV** bumped to v1.7.1 to align with the core library and Excel package release
 - Core library (**Toon.DotNet**) — `Toon.SaveAsync(DataTable, string, EncodeOptions?, CancellationToken)` — async file-save overload for `DataTable`; guarded by `#if !NETSTANDARD2_0`
 
+## [4.1.1.2] - 2026-12-16
+Patch release of all three packages (**Toon.DotNet**, **Toon.DotNet.CSV**, **Toon.DotNet.Excel**, each `4.1.1.1` → `4.1.1.2`). No change to the TOON grammar or to encoder output; the library still implements spec v4.1.1.
+
+### Fixed
+- **Decoding a string value that contains `[`…`]` followed later by `:` returned corrupted data or threw, although the encoder had written the value correctly.** The decoder took the first `[` anywhere on a `key: value` line as the start of an array header, including a `[` inside the quoted value, so `{"a":"[1]: x"}` (encoded as `a: "[1]: x"`) decoded as `{"a: \"":["x\""]}` with no error. Other values threw `InvalidOperationException` instead: `[0]:`, `[ERROR]: disk full`, `[2026-12-16]: release`, `Note [2]: see below` and `[link](http://x.io)`. A colon before the first `[` now makes the line a key-value line, which is the rule spec §6 states. It affected values in an object field, a nested object, and a field of an object inside a list; the same strings already round-tripped as a root string, an inline-array item, a tabular cell, a list item, or an object key. Present in `3.3.2`, `4.1.1` and `4.1.1.1` (and the deprecated `1.7.3`). If you stored documents containing such strings, they were encoded correctly and now decode correctly; data that was already decoded and saved with a mangled key is not repaired.
+- Four spec conformance fixtures that exercised this (`decode/objects#10`–`#13`) now pass; 123 of the 564 fixtures remain on the known-failures list (`TOON_V4_4.md`).
+
+### Verification
+- 175 new round-trip tests (`HeaderShapedStringRoundTripTests`): 69 failed before the fix, none fail after; all other tests unchanged.
+- 275 documents written by 4.1.1.1 and 1.7.3 decode identically before and after the fix, with and without `LegacyCompatibility`.
+
 ## [4.1.1.1] - 2026-12-16
 Maintenance release of all three packages (**Toon.DotNet**, **Toon.DotNet.CSV**, **Toon.DotNet.Excel**, each `4.1.1` → `4.1.1.1`). No change to the TOON grammar: the library still implements spec v4.1.1 (see `TOON_V4_4.md` for the work needed to reach v4.4). It contains one decoder bug fix, a security dependency bump, and the removal of .NET 8 and .NET 9.
 

@@ -6,6 +6,8 @@
 #
 # Seeded 2026-12-15 against spec fixtures v4.4.0 (commit d09c3d3): 127 fixture cases (107 decode, 20 encode)
 # plus the supplementary gap tests below. Phase sizes: P1=15 P2=57 P3=32 P4=3 P5=20.
+# 2026-12-16 (4.1.1.2): decode/objects#10-#13 removed (a '[' inside a value no longer starts a header);
+# now 123 fixture cases (103 decode, 20 encode); phase sizes P1=15 P2=53 P3=32 P4=3 P5=20.
 
 # ---- Spec fixtures -----------------------------------------------------------------------
 decode/blank-lines#16  P1 A5 §12 accepts blank line between header and first list item
@@ -34,10 +36,6 @@ decode/delimiters#2  P2 B6 §11 parses tabular arrays with tab delimiter
 decode/delimiters#21  P2 B6 §11 parses tabular headers with keys containing a delimiter
 decode/delimiters#3  P2 B6 §11 parses tabular arrays with pipe delimiter
 decode/objects-keyed#3  P2 B6 §9.5 parses keyed headers with the pipe and tab delimiters
-decode/objects#10  P2 B1 §5.2 parses an unquoted field value starting with a bracket segment as a string
-decode/objects#11  P2 B1 §4 parses quoted object value shaped like a count-matching inline array header
-decode/objects#12  P2 B1 §5.2 parses unquoted values shaped like inline or tabular array headers after the key
-decode/objects#13  P2 B1 §5.2 parses quoted object value with bracket text and a later colon
 decode/objects#44  P2 B1 §7.4 parses a quoted key followed by spaces before the colon
 decode/objects#49  P2 B1 §5.2 parses keys whose closed mid-token quote span hides a colon or a bracket segment, or precedes one
 decode/root-form#11  P2 B1 §5.2 parses a root primitive whose bracket segment and colon follow an unclosed quote
