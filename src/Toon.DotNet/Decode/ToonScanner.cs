@@ -59,6 +59,14 @@ internal class LineCursor
     }
 
     /// <summary>
+    /// Peeks at the line after the current one without advancing the cursor.
+    /// </summary>
+    public ParsedLine? PeekNext()
+    {
+        return _index + 1 < _lines.Length ? _lines[_index + 1] : null;
+    }
+
+    /// <summary>
     /// Gets the current line and advances the cursor.
     /// </summary>
     public ParsedLine? Next()

@@ -178,7 +178,7 @@ internal static class ToonDecoder
     /// <summary>
     /// Decodes key-value content.
     /// </summary>
-    private static (string Key, JsonElement Value, int FollowDepth) DecodeKeyValue(string content, LineCursor cursor, int baseDepth, DecodeOptions options)
+    private static (string Key, JsonElement Value, int FollowDepth) DecodeKeyValue(string content, LineCursor cursor, int baseDepth, DecodeOptions options, bool isListItemFirstField = false)
     {
         // Check for array header first (before parsing key). Also covers
         // a keyed-tabular field header (spec §9.5), which reuses the same
@@ -207,12 +207,17 @@ internal static class ToonDecoder
 
         if (string.IsNullOrWhiteSpace(valueContent))
         {
-            // Value on next line(s) or empty
-            if (cursor.HasMoreAtDepth(baseDepth + 1))
+            // Value on next line(s) or empty.
+            // Spec §10: a first field on a "- " line stands one level below the hyphen,
+            // so the content of an object it opens is TWO levels below; lines one level
+            // below are its siblings. (Arrays in this position have their own depth
+            // handling and do not come through here.)
+            int nestedDepth = baseDepth + (isListItemFirstField ? 2 : 1);
+            if (cursor.HasMoreAtDepth(nestedDepth))
             {
                 // Nested content
-                parsedValue = DecodeObject(cursor, baseDepth + 1, options);
-                followDepth = baseDepth + 1;
+                parsedValue = DecodeObject(cursor, nestedDepth, options);
+                followDepth = nestedDepth;
             }
             else
             {
@@ -462,6 +467,18 @@ internal static class ToonDecoder
                 break;
             }
 
+            // A bare "-" is an empty-object item (spec §10); it is how this library's
+            // encoder writes one, so it has no "- " prefix to match. With lines nested
+            // under it, it is not an empty object: leave that to the error below rather
+            // than silently dropping those lines.
+            if (line.Content.Length == 1 && line.Content[0] == Constants.ListItemMarker
+                && !(cursor.PeekNext()?.Depth > line.Depth))
+            {
+                cursor.Advance();
+                items.Add(JsonDocument.Parse("{}").RootElement);
+                continue;
+            }
+
             // Check if line starts with list marker
             if (line.Content.StartsWith(Constants.ListItemPrefix))
             {
@@ -504,7 +521,7 @@ internal static class ToonDecoder
                     }
                     else
                     {
-                        var result = DecodeKeyValue(itemContent, cursor, expectedDepth, options);
+                        var result = DecodeKeyValue(itemContent, cursor, expectedDepth, options, isListItemFirstField: true);
                         key = result.Key;
                         value = result.Value;
                     }

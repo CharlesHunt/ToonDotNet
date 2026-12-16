@@ -337,6 +337,14 @@ internal static class ToonParser
         {
             char c = content[i];
 
+            // An escaped character inside quotes (e.g. \" in a column name) neither
+            // closes the quoted span nor counts as a brace.
+            if (inQuotes && c == Constants.Backslash)
+            {
+                i++;
+                continue;
+            }
+
             if (c == Constants.DoubleQuote)
             {
                 inQuotes = !inQuotes;
