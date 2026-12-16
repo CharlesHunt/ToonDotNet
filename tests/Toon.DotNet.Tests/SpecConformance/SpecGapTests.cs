@@ -193,12 +193,11 @@ public class SpecGapTests
     // (decimal comma, NBSP separators) and tr-TR (dotless i) are the classic ways a
     // missing InvariantCulture shows up.
     //
-    // KNOWN BUG, found while building this harness (not in the spec 4.4 gap list): under
-    // sv-SE, decoding any negative integer throws JsonReaderException. LiteralUtils
-    // .TryParseNumber parses with InvariantCulture but re-serializes with a bare
-    // `intValue.ToString()` / `longValue.ToString()` (LiteralUtils.cs, lines 93 and 100), so
-    // the minus becomes U+2212 and JsonDocument.Parse rejects it. Same for nb-NO, fi-FI and
-    // any other culture whose NegativeSign is not ASCII '-'. Listed in KnownFailures.txt.
+    // History: this guard found a real bug while the harness was being built (not in the spec
+    // 4.4 gap list): under sv-SE, decoding any negative integer threw JsonReaderException,
+    // because LiteralUtils.TryParseNumber re-serialized ints with a bare ToString() and the
+    // minus became U+2212. Fixed by formatting with InvariantCulture; the focused regression
+    // tests are in CultureInvariantNumberTests.cs. The guard stays as a broad net.
     [Theory]
     [InlineData("sv-SE")]
     [InlineData("de-DE")]

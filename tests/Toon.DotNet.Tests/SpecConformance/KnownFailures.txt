@@ -144,8 +144,3 @@ gap/F5-exponent-form-lowercase-signed  P5 F5 1e-7 not 1e-07 (spec SHOULD, not MU
 gap/H1-invalid-utf8-throws-in-both-modes  P6 H1 non-strict stream decode must throw, not substitute U+FFFD
 gap/H2-stream-encode-emits-no-bom  P6 H2 Encode(Stream)/EncodeAsync write EF BB BF
 gap/G2-length-marker-not-emitted  P6 G2 EncodeOptions.LengthMarker still emits [#N]
-
-# ---- Found while building this harness; NOT in the spec 4.4 plan ---------------------------
-# LiteralUtils.TryParseNumber re-serializes ints with a bare ToString() (LiteralUtils.cs lines 93, 100), so under a
-# culture whose minus sign is U+2212 (sv-SE, nb-NO, fi-FI, ...) decoding any negative integer throws JsonReaderException.
-gap/culture-sv-SE  unscheduled: decode/primitives#13 (-7) and decode/objects-keyed#2 (-100) crash under sv-SE

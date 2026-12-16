@@ -101,7 +101,10 @@ All notable changes to this project will be documented in this file. The format 
 - Core library (**Toon.DotNet**) — `Toon.SaveAsync(DataTable, string, EncodeOptions?, CancellationToken)` — async file-save overload for `DataTable`; guarded by `#if !NETSTANDARD2_0`
 
 ## [4.1.1.1] - 2026-12-15
-Maintenance release of all three packages (**Toon.DotNet**, **Toon.DotNet.CSV**, **Toon.DotNet.Excel**, each `4.1.1` → `4.1.1.1`). No change to TOON behavior: the library still implements spec v4.1.1 (see `TOON_V4_4.md` for the work needed to reach v4.4).
+Maintenance release of all three packages (**Toon.DotNet**, **Toon.DotNet.CSV**, **Toon.DotNet.Excel**, each `4.1.1` → `4.1.1.1`). No change to the TOON grammar: the library still implements spec v4.1.1 (see `TOON_V4_4.md` for the work needed to reach v4.4). It contains one decoder bug fix, a security dependency bump, and the removal of .NET 8 and .NET 9.
+
+### Fixed
+- **Decoding a negative integer threw `JsonReaderException` under cultures whose minus sign is not ASCII `-`** (U+2212 in `sv-SE`, `nb-NO`, `fi-FI` and others; verified for these three). `LiteralUtils.TryParseNumber` parsed with `InvariantCulture` but re-serialized `int`/`long` values with a bare `ToString()`, so `a: -7` became `−7` and `JsonDocument.Parse` rejected it. Present in 3.3.2 and 4.1.1 (checked in those tags); not a spec issue, and nothing changes for the invariant, `en-*`, `de-DE`, `fr-FR` or `tr-TR` cultures. Encoding was not affected. Found by the new spec-conformance culture guard; regression tests in `CultureInvariantNumberTests`.
 
 ### Removed (breaking for .NET 8 / .NET 9 consumers)
 - .NET 8 and .NET 9 are no longer built, since both are out of support. Target frameworks are now: **Toon.DotNet** `net10.0`, `net10.0-browser`, `net11.0`, `netstandard2.0`; **Toon.DotNet.CSV** and **Toon.DotNet.Excel** `net10.0`, `net11.0`.
