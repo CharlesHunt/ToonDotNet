@@ -90,14 +90,14 @@ internal static class LiteralUtils
         // Try integer first
         if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intValue))
         {
-            element = JsonDocument.Parse(intValue.ToString()).RootElement;
+            element = JsonDocument.Parse(intValue.ToString(CultureInfo.InvariantCulture)).RootElement;
             return true;
         }
 
         // Try long
         if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long longValue))
         {
-            element = JsonDocument.Parse(longValue.ToString()).RootElement;
+            element = JsonDocument.Parse(longValue.ToString(CultureInfo.InvariantCulture)).RootElement;
             return true;
         }
 
