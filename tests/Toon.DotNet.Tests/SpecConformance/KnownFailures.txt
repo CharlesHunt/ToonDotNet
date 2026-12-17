@@ -19,8 +19,6 @@
 # 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/validation-errors#58  P2 B5 §6 throws on keyless fields-bearing header as list item
-decode/validation-errors#59  P2 B5 §6 throws on keyless fields-bearing header as list item in non-strict mode
 decode/validation-errors#72  P2 B2 §6 throws on the removed [#N] length marker in a root header
 decode/validation-errors#73  P2 B2 §6 throws on the removed [#N] length marker in a field header
 decode/validation-errors#74  P2 B2 §6 throws on the removed [#N] length marker in a keyless list-item header
@@ -56,7 +54,6 @@ decode/validation-errors#98  P3 C2 §9.3 throws on a key-value line among tabula
 decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings
 decode/numbers#11  P4 E2 §4 treats leading-plus tokens in array as strings
 decode/numbers#12  P4 E2 §4 treats Infinity, NaN, and case variants of literals as strings
-encode/arrays-nested#11  P5 D4 §9.4 uses list form for a tabular-eligible array in list-item position
 encode/arrays-nested#7  P5 G1 §9.1 encodes empty root-level array
 encode/arrays-objects#2  P5 D2 §10 uses list form for objects containing arrays of arrays
 encode/arrays-objects#4  P5 D2 §10 uses list form for nested object arrays with mismatched keys

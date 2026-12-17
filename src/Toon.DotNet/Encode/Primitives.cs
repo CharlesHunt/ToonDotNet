@@ -91,7 +91,9 @@ internal static class Primitives
     {
         var parts = new List<string>();
 
-        if (!string.IsNullOrEmpty(key))
+        // Null means no key (the document root). An empty string is a key: without it
+        // the header would be keyless, which is not allowed in a field position (§6).
+        if (key != null)
         {
             parts.Add(EncodeKey(key));
         }
