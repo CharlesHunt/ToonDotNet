@@ -19,25 +19,12 @@
 # 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/arrays-tabular#10  P2 B6 §9.3 parses nested field groups with the pipe delimiter
-decode/arrays-tabular#20  P2 B6 §9.3 parses an unquoted colon after the active delimiter in a tabular row as data
-decode/delimiters#10  P2 B6 §11 parses root-level array of objects with tab delimiter
-decode/delimiters#11  P2 B6 §11 parses root-level array of objects with pipe delimiter
-decode/delimiters#17  P2 B6 §11 does not require quoting commas with tab delimiter
-decode/delimiters#2  P2 B6 §11 parses tabular arrays with tab delimiter
-decode/delimiters#21  P2 B6 §11 parses tabular headers with keys containing a delimiter
-decode/delimiters#3  P2 B6 §11 parses tabular arrays with pipe delimiter
-decode/objects-keyed#3  P2 B6 §9.5 parses keyed headers with the pipe and tab delimiters
-decode/validation-errors#10  P2 B6 §11.2 throws on row width mismatch when rows use a different delimiter than the active delimiter
 decode/validation-errors#58  P2 B5 §6 throws on keyless fields-bearing header as list item
 decode/validation-errors#59  P2 B5 §6 throws on keyless fields-bearing header as list item in non-strict mode
 decode/validation-errors#72  P2 B2 §6 throws on the removed [#N] length marker in a root header
 decode/validation-errors#73  P2 B2 §6 throws on the removed [#N] length marker in a field header
 decode/validation-errors#74  P2 B2 §6 throws on the removed [#N] length marker in a keyless list-item header
 decode/validation-errors#75  P2 B2 §6 throws on the removed [#N] length marker in a list-item first-field header
-decode/validation-errors#82  P2 B6 §6 throws on a header delimiter mismatch inside a nested field group that row widths do not expose
-decode/validation-errors#83  P2 B6 §6 throws on a tab field list after a pipe delimiter symbol in non-strict mode
-decode/validation-errors#84  P2 B6 §6 throws on a pipe field list after a bracket segment without a delimiter symbol in non-strict mode
 decode/arrays-nested#18  P3 C1 §14.4 keeps every list item when the count mismatches in non-strict mode
 decode/arrays-nested#24  P3 C1 §14.4 keeps list items under a legacy [0] header in non-strict mode
 decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
@@ -77,14 +64,9 @@ encode/arrays-objects#5  P5 G1 §10 places empty arrays on the hyphen line when 
 encode/arrays-primitive#1  P5 G1 §9.1 encodes empty arrays
 encode/arrays-primitive#2  P5 F4 §9.1 encodes empty string keys for inline arrays
 encode/arrays-primitive#3  P5 F4,G1 §9.1 encodes empty string keys for empty arrays
-encode/arrays-tabular#10  P5 B6 §9.3 uses the active delimiter inside nested field groups
 encode/arrays-tabular#5  P5 F4 §9.3 encodes tabular arrays with empty string keys
-encode/delimiters#13  P5 B6 §11 does not quote commas in tabular values with tab delimiter
-encode/delimiters#3  P5 B6 §11 encodes tabular arrays with tab delimiter
-encode/delimiters#4  P5 B6 §11 encodes tabular arrays with pipe delimiter
 encode/delimiters#6  P5 G3 §11 encodes nested arrays with pipe delimiter
 encode/objects-keyed#11  P5 D3 §10 emits a keyed header on the hyphen line when it is the first field of a list item
-encode/objects-keyed#4  P5 B6 §9.5 uses the active delimiter in keyed headers and entry-row cells
 encode/objects#30  P5 F1 §7.2 keeps strings that only resemble numbers or literals, a leading byte-order mark, or DEL unquoted
 encode/primitives#13  P5 F1 §7.2 keeps a string with an interior hyphen or hash unquoted
 encode/whitespace#2  P5 F1 §7.2 leaves non-ASCII whitespace unquoted

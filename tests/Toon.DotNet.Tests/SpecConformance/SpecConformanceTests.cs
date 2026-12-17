@@ -27,6 +27,35 @@ public class SpecConformanceTests
     public void Encode_fixture(string id) =>
         SpecRatchet.Check(id, () => RunEncode(SpecFixtures.ById[id]));
 
+    // TOON_V4_4.md decision 2, constraint (b): the legacy option may only turn errors
+    // into successful decodes.
+    [Fact]
+    public void The_legacy_format_option_does_not_change_any_successful_decode()
+    {
+        int compared = 0;
+        var changed = new List<string>();
+        foreach (var c in SpecFixtures.All.Where(c => c.Direction == "decode"))
+        {
+            var input = c.Input.GetString()!;
+            string expected;
+            try
+            {
+                expected = Toon.Decode(input, new DecodeOptions { Indent = c.IndentSize, Strict = c.Strict }).GetRawText();
+            }
+            catch (Exception) // Infinity still escapes as JsonReaderException (gap E2)
+            {
+                continue;
+            }
+
+            compared++;
+            var options = new DecodeOptions { Indent = c.IndentSize, Strict = c.Strict, AcceptLegacyToonDotNetFormats = true };
+            if (Toon.Decode(input, options).GetRawText() != expected) changed.Add(c.Id);
+        }
+
+        Assert.True(compared > 200, $"only {compared} fixtures decoded");
+        Assert.Empty(changed);
+    }
+
     /// <summary>Throws (Assert.Fail) when the library's behavior differs from the fixture.</summary>
     internal static void RunDecode(SpecFixtureCase c)
     {

@@ -639,7 +639,7 @@ public class ToonParserTests
     public void ParseArrayHeaderLine_ComplexTabularWithPipe_ParsesCorrectly()
     {
         // Arrange
-        var input = "users[2|]{id,name,role}:";
+        var input = "users[2|]{id|name|role}:";
 
         // Act
         var result = ToonParser.ParseArrayHeaderLine(input, ',');

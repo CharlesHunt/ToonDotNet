@@ -20,22 +20,45 @@ public class LegacyOutputCorpusTests
         return JsonSerializer.Deserialize<Saved[]>(File.ReadAllText(path), options)!.ToDictionary(r => r.Name);
     }
 
-    public static IEnumerable<object[]> ReadableToday =>
-        Corpus.Values.Where(r => !r.Shapes.Contains(5)).Select(r => new object[] { r.Name });
+    private static IEnumerable<object[]> Names(Func<Saved, bool> filter) =>
+        Corpus.Values.Where(filter).Select(r => new object[] { r.Name });
+
+    // The shapes the decoder already rejects by default. Shape 5 is not readable at all yet.
+    public static IEnumerable<object[]> NeedingTheOption =>
+        Names(r => !r.Shapes.Contains(5) && r.Shapes.Contains(1));
+
+    public static IEnumerable<object[]> ReadableByDefault =>
+        Names(r => !r.Shapes.Contains(5) && !r.Shapes.Contains(1));
 
     public static IEnumerable<object[]> FirstFieldTabularAtShallowDepth =>
-        Corpus.Values.Where(r => r.Shapes.Contains(5)).Select(r => new object[] { r.Name });
+        Names(r => r.Shapes.Contains(5));
+
+    private static void DecodesToInput(Saved saved, DecodeOptions options) =>
+        Assert.Equal(
+            JsonSerializer.Serialize(saved.Input),
+            JsonSerializer.Serialize(Toon.Decode(saved.Toon, options)));
 
     [Theory]
-    [MemberData(nameof(ReadableToday))]
-    public void Shapes_1_to_4_decode_to_the_data_that_was_encoded(string name)
+    [MemberData(nameof(NeedingTheOption))]
+    public void Rejected_shapes_are_read_only_with_the_legacy_option(string name)
     {
         Saved saved = Corpus[name];
         foreach (bool strict in new[] { true, false })
         {
-            JsonElement actual = Toon.Decode(saved.Toon, new DecodeOptions { Strict = strict });
-            Assert.Equal(JsonSerializer.Serialize(saved.Input), JsonSerializer.Serialize(actual));
+            Assert.Throws<InvalidOperationException>(() =>
+                Toon.Decode(saved.Toon, new DecodeOptions { Strict = strict }));
+            DecodesToInput(saved, new DecodeOptions { Strict = strict, AcceptLegacyToonDotNetFormats = true });
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(ReadableByDefault))]
+    public void Shapes_not_yet_rejected_decode_with_or_without_the_option(string name)
+    {
+        Saved saved = Corpus[name];
+        foreach (bool strict in new[] { true, false })
+        foreach (bool legacyFormats in new[] { false, true })
+            DecodesToInput(saved, new DecodeOptions { Strict = strict, AcceptLegacyToonDotNetFormats = legacyFormats });
     }
 
     // It must at least fail loudly: returning different data would be worse than an error.
@@ -45,7 +68,9 @@ public class LegacyOutputCorpusTests
     {
         Saved saved = Corpus[name];
         foreach (bool strict in new[] { true, false })
-            Assert.ThrowsAny<Exception>(() => Toon.Decode(saved.Toon, new DecodeOptions { Strict = strict }));
+        foreach (bool legacyFormats in new[] { false, true })
+            Assert.ThrowsAny<Exception>(() => Toon.Decode(saved.Toon,
+                new DecodeOptions { Strict = strict, AcceptLegacyToonDotNetFormats = legacyFormats }));
     }
 
     // Records must not quietly disappear: the counts change only with the corpus README.

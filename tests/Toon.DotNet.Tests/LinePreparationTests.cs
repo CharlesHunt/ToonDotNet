@@ -149,7 +149,7 @@ public class LinePreparationTests
 
     [Fact]
     public void A_trailing_tab_is_a_delimiter_and_is_not_stripped() =>
-        Assert.Equal("{\"a\":[{\"x\":1,\"y\":\"\"}]}", Json("a[1\t]{x,y}:\n  1\t  "));
+        Assert.Equal("{\"a\":[{\"x\":1,\"y\":\"\"}]}", Json("a[1\t]{x\ty}:\n  1\t  "));
 
     // A7: syntax characters match as scalar values, whatever follows them.
 

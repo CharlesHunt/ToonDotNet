@@ -1167,14 +1167,13 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_TabularFieldNameWithTrailingTab_DefaultMode_PreservesTabInFieldName()
+    public void Decode_TabularFieldNameWithTrailingTab_DefaultMode_Throws()
     {
+        // A tab is not trimmed, so it stands in the list as a delimiter the bracket
+        // did not declare (spec §6).
         string toon = "items[1]{a\t,b}:\n  1,2";
 
-        var result = Toon.Decode(toon);
-
-        var item = result.GetProperty("items").EnumerateArray().First();
-        Assert.Equal(1, item.GetProperty("a\t").GetInt32());
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon));
     }
 
     [Fact]

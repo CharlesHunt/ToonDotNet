@@ -257,7 +257,7 @@ internal static class ToonEncoder
     /// </summary>
     private static void EncodeArrayOfObjectsAsTabular(string? key, JsonElement[] rows, TabularField[] header, LineWriter writer, int depth, EncodeOptions options)
     {
-        string formattedHeader = Primitives.FormatHeader(rows.Length, key, options.Delimiter, options.LengthMarker, header);
+        string formattedHeader = Primitives.FormatHeader(rows.Length, key, options.Delimiter, options.LengthMarker, header, options.SpecVersion);
         writer.Push(depth, formattedHeader);
 
         WriteTabularRows(rows, header, writer, depth + 1, options);
@@ -465,7 +465,7 @@ internal static class ToonEncoder
 
             if (tabularHeader != null)
             {
-                string formattedHeader = Primitives.FormatHeader(elements.Length, null, options.Delimiter, options.LengthMarker, tabularHeader);
+                string formattedHeader = Primitives.FormatHeader(elements.Length, null, options.Delimiter, options.LengthMarker, tabularHeader, options.SpecVersion);
                 writer.Push(depth, $"{Constants.ListItemPrefix}{formattedHeader}");
                 WriteTabularRows(elements, tabularHeader, writer, depth + 1, options);
             }
@@ -527,7 +527,7 @@ internal static class ToonEncoder
                     // §10: rows sit at depth+2 so they don't collide with
                     // this object's remaining fields, written at depth+1
                     // below.
-                    string formattedHeader = Primitives.FormatHeader(arrayElements.Length, firstProperty.Name, options.Delimiter, options.LengthMarker, header);
+                    string formattedHeader = Primitives.FormatHeader(arrayElements.Length, firstProperty.Name, options.Delimiter, options.LengthMarker, header, options.SpecVersion);
                     writer.Push(depth, $"{Constants.ListItemPrefix}{formattedHeader}");
                     WriteTabularRows(arrayElements, header, writer, depth + 2, options);
                 }

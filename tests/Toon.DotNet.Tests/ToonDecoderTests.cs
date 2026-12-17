@@ -215,7 +215,7 @@ public class ToonDecoderTests
     public void Decode_TabularArrayWithPipeDelimiter_ReturnsCorrectStructure()
     {
         // Arrange
-        var toon = "users[2|]{id,name}:\n  1|Alice\n  2|Bob";
+        var toon = "users[2|]{id|name}:\n  1|Alice\n  2|Bob";
 
         // Act
         var result = Toon.Decode(toon);
@@ -231,7 +231,7 @@ public class ToonDecoderTests
     public void Decode_TabularArrayWithTabDelimiter_ReturnsCorrectStructure()
     {
         // Arrange
-        var toon = "users[2\t]{id,name}:\n  1\tAlice\n  2\tBob";
+        var toon = "users[2\t]{id\tname}:\n  1\tAlice\n  2\tBob";
 
         // Act
         var result = Toon.Decode(toon);

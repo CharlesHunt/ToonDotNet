@@ -18,9 +18,10 @@ internal static class ToonParser
     /// <param name="defaultDelimiter">The delimiter in force when the bracket segment names none.</param>
     /// <param name="strict">When true (default), a repeated field name is an error; otherwise the last one wins.</param>
     /// <param name="legacyCompatibility">When true, extracted tokens (key, value, field names) are trimmed with the pre-v4 broader-whitespace rule instead of spec §12's U+0020-only rule.</param>
+    /// <param name="acceptLegacyFormats">When true, a field list written wholly with commas is also read under a tab or pipe delimiter.</param>
     /// <returns>Parsed header information and inline values, or null if this is not a header line.</returns>
     /// <exception cref="InvalidOperationException">Thrown for a header line that does not match the grammar.</exception>
-    public static ArrayHeaderParseResult? ParseArrayHeaderLine(string content, char defaultDelimiter, bool strict = true, bool legacyCompatibility = false)
+    public static ArrayHeaderParseResult? ParseArrayHeaderLine(string content, char defaultDelimiter, bool strict = true, bool legacyCompatibility = false, bool acceptLegacyFormats = false)
     {
         int bracketStart = FindUnquotedChar(content, Constants.OpenBracket);
         int firstColon = FindUnquotedChar(content, Constants.Colon);
@@ -45,9 +46,14 @@ internal static class ToonParser
             if (braceEnd == -1)
                 throw MalformedHeader(content, "the field list has an unmatched brace");
 
-            // Fields are comma-delimited, whatever the data delimiter, and may
-            // contain nested field groups (v4.0.0 RFC #46).
-            fields = ParseFieldList(content.Substring(position + 1, braceEnd - position - 1), strict, legacyCompatibility);
+            // Spec §6: the bracket's delimiter also splits the field list, at every
+            // level of nested field groups (v4.0.0 RFC #46).
+            string fieldList = content.Substring(position + 1, braceEnd - position - 1);
+            char fieldDelimiter = acceptLegacyFormats && IsLegacyCommaFieldList(fieldList, parsedBracket.Delimiter)
+                ? Constants.Comma
+                : parsedBracket.Delimiter;
+
+            fields = ParseFieldList(fieldList, fieldDelimiter, strict, legacyCompatibility);
             position = braceEnd + 1;
         }
 
@@ -245,13 +251,23 @@ internal static class ToonParser
     }
 
     /// <summary>
+    /// Recognizes the field list this library wrote under a tab or pipe delimiter before
+    /// it followed spec §6: commas throughout, with no tab or pipe outside quotes.
+    /// </summary>
+    private static bool IsLegacyCommaFieldList(string fieldList, char delimiter) =>
+        delimiter != Constants.Comma &&
+        FindUnquotedChar(fieldList, Constants.Comma) != -1 &&
+        FindUnquotedChar(fieldList, Constants.Tab) == -1 &&
+        FindUnquotedChar(fieldList, Constants.Pipe) == -1;
+
+    /// <summary>
     /// Parses a tabular header's field list (spec §9.3/§9.5), including
     /// any nested field groups (v4.0.0 RFC #46, e.g. "customer{name,country}").
     /// Every list needs at least one entry, and no entry may be empty.
     /// </summary>
-    private static TabularField[] ParseFieldList(string content, bool strict, bool legacyCompatibility)
+    private static TabularField[] ParseFieldList(string content, char delimiter, bool strict, bool legacyCompatibility)
     {
-        var segments = SplitTopLevelFieldSegments(content, legacyCompatibility);
+        var segments = SplitTopLevelFieldSegments(content, delimiter, legacyCompatibility);
         if (segments.Length == 0)
         {
             throw new InvalidOperationException("Empty field list");
@@ -261,7 +277,7 @@ internal static class ToonParser
         var names = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < segments.Length; i++)
         {
-            fields[i] = ParseFieldSegment(segments[i], strict, legacyCompatibility);
+            fields[i] = ParseFieldSegment(segments[i], delimiter, strict, legacyCompatibility);
 
             // Spec §14.2: a name may appear once per list. Non-strict: the last one wins.
             if (!names.Add(fields[i].Name) && strict)
@@ -276,7 +292,7 @@ internal static class ToonParser
     /// Parses one field-list segment into a leaf field or a nested field
     /// group.
     /// </summary>
-    private static TabularField ParseFieldSegment(string segment, bool strict, bool legacyCompatibility)
+    private static TabularField ParseFieldSegment(string segment, char delimiter, bool strict, bool legacyCompatibility)
     {
         string trimmed = StringUtils.TrimToken(segment, legacyCompatibility);
         if (trimmed.Length == 0)
@@ -288,7 +304,7 @@ internal static class ToonParser
 
         if (braceStart == -1)
         {
-            return new TabularField { Name = ParseStringLiteral(trimmed, legacyCompatibility), Children = null };
+            return new TabularField { Name = ParseFieldName(trimmed, delimiter, legacyCompatibility), Children = null };
         }
 
         // Spec §6: a group follows its name directly, with no white space, and ends the entry.
@@ -305,17 +321,34 @@ internal static class ToonParser
 
         return new TabularField
         {
-            Name = ParseStringLiteral(namePart, legacyCompatibility),
-            Children = ParseFieldList(innerContent, strict, legacyCompatibility)
+            Name = ParseFieldName(namePart, delimiter, legacyCompatibility),
+            Children = ParseFieldList(innerContent, delimiter, strict, legacyCompatibility)
         };
     }
 
     /// <summary>
-    /// Splits a field list on top-level commas, respecting quoted
-    /// segments and nested brace groups (so a nested field group's own
-    /// commas don't split it apart).
+    /// Parses one field name. Spec §6: a field list holding an unquoted delimiter other
+    /// than the bracket's is a syntax error. The bracket's own has already split the list.
     /// </summary>
-    private static string[] SplitTopLevelFieldSegments(string content, bool legacyCompatibility)
+    private static string ParseFieldName(string name, char delimiter, bool legacyCompatibility)
+    {
+        if (FindUnquotedChar(name, Constants.Comma) != -1 ||
+            FindUnquotedChar(name, Constants.Tab) != -1 ||
+            FindUnquotedChar(name, Constants.Pipe) != -1)
+        {
+            throw new InvalidOperationException(
+                $"A field list may use only the delimiter its bracket segment declares ('{(delimiter == Constants.Tab ? "\\t" : delimiter.ToString())}'): {name}");
+        }
+
+        return ParseStringLiteral(name, legacyCompatibility);
+    }
+
+    /// <summary>
+    /// Splits a field list on its top-level delimiters, respecting quoted
+    /// segments and nested brace groups (so a nested field group's own
+    /// delimiters don't split it apart).
+    /// </summary>
+    private static string[] SplitTopLevelFieldSegments(string content, char delimiter, bool legacyCompatibility)
     {
         var values = new List<string>();
         var current = new System.Text.StringBuilder();
@@ -359,7 +392,7 @@ internal static class ToonParser
                 continue;
             }
 
-            if (!inQuotes && braceDepth == 0 && c == Constants.Comma)
+            if (!inQuotes && braceDepth == 0 && c == delimiter)
             {
                 values.Add(StringUtils.TrimToken(current.ToString(), legacyCompatibility));
                 current.Clear();

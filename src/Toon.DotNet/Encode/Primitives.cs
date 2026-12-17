@@ -38,9 +38,10 @@ internal static class Primitives
     /// <param name="delimiter">The delimiter character.</param>
     /// <param name="lengthMarker">Optional length marker character.</param>
     /// <param name="fields">Optional tabular field list, including any nested field groups.</param>
+    /// <param name="specVersion">Under <see cref="ToonSpecVersion.V3"/> the field list is written with commas whatever the delimiter.</param>
     /// <returns>The formatted header string.</returns>
     public static string FormatHeader(int length, string? key = null, char delimiter = Constants.DefaultDelimiter,
-        char? lengthMarker = null, TabularField[]? fields = null)
+        char? lengthMarker = null, TabularField[]? fields = null, ToonSpecVersion specVersion = ToonSpecVersion.V4)
     {
         var parts = new List<string>();
 
@@ -66,7 +67,11 @@ internal static class Primitives
         // RFC #46) recursively, e.g. "customer{name,country}".
         if (fields != null && fields.Length > 0)
         {
-            parts.Add($"{{{FormatFieldList(fields)}}}");
+            // Spec §6: the delimiter declared by the bracket segment also separates the
+            // field list. V3 output keeps the comma form, which is all that released
+            // readers understand (TOON_V4_4.md decision 8).
+            char fieldDelimiter = specVersion == ToonSpecVersion.V3 ? Constants.Comma : delimiter;
+            parts.Add($"{{{FormatFieldList(fields, fieldDelimiter)}}}");
         }
 
         return string.Join("", parts) + ":";
@@ -93,7 +98,7 @@ internal static class Primitives
 
         string delimiterSuffix = delimiter != Constants.DefaultDelimiter ? delimiter.ToString() : "";
         parts.Add($"[{entryCount}:{delimiterSuffix}]");
-        parts.Add($"{{{FormatFieldList(fields)}}}");
+        parts.Add($"{{{FormatFieldList(fields, delimiter)}}}");
 
         return string.Join("", parts) + ":";
     }
@@ -102,16 +107,16 @@ internal static class Primitives
     /// Formats a tabular field list, rendering nested field groups
     /// recursively.
     /// </summary>
-    private static string FormatFieldList(TabularField[] fields)
+    private static string FormatFieldList(TabularField[] fields, char delimiter)
     {
-        return string.Join(",", fields.Select(FormatField));
+        return string.Join(delimiter.ToString(), fields.Select(f => FormatField(f, delimiter)));
     }
 
     /// <summary>
     /// Formats one field: a bare name for a leaf field, or
     /// "name{child,child,...}" for a nested field group.
     /// </summary>
-    private static string FormatField(TabularField field)
+    private static string FormatField(TabularField field, char delimiter)
     {
         string name = EncodeKey(field.Name);
         if (field.Children == null || field.Children.Length == 0)
@@ -119,7 +124,7 @@ internal static class Primitives
             return name;
         }
 
-        return $"{name}{{{FormatFieldList(field.Children)}}}";
+        return $"{name}{{{FormatFieldList(field.Children, delimiter)}}}";
     }
 
     /// <summary>
