@@ -19,7 +19,10 @@ internal static class ToonParser
     /// <returns>Parsed header information and inline values, or null if not a valid header.</returns>
     public static ArrayHeaderParseResult? ParseArrayHeaderLine(string content, char defaultDelimiter, bool strict = true, bool legacyCompatibility = false)
     {
-        string trimmed = legacyCompatibility ? content.TrimStart() : content.TrimStart(Constants.Space);
+        // All white space, not only U+0020: this copy is used just to spot a quoted name, so
+        // that a '[' inside the quotes is never taken for a header. The name itself is cut
+        // from content, where a no-break space or tab ahead of the quote stays part of it.
+        string trimmed = content.TrimStart();
 
         // Find the bracket segment, accounting for quoted keys that may contain brackets
         int bracketStart = -1;

@@ -60,6 +60,25 @@ public class LinePreparationTests
     public void Legacy_compatibility_still_trims_a_no_break_space_value() =>
         Assert.Equal("{\"a\":{}}", Json("a: " + Nbsp, new DecodeOptions { LegacyCompatibility = true }));
 
+    // White space other than a space, ahead of a quote, is part of an unquoted name. A
+    // bracket or colon inside the quoted span that follows still opens no header (spec §5.2).
+
+    private static void DecodesTo(string toon, object expected) =>
+        Assert.Equal(JsonOf(expected), JsonSerializer.Serialize(Toon.Decode(toon)));
+
+    [Fact]
+    public void A_quoted_bracket_after_a_no_break_space_is_part_of_the_name() =>
+        DecodesTo(Nbsp + "\"q[1]\": z", new Dictionary<string, string> { [Nbsp + "\"q[1]\""] = "z" });
+
+    [Fact]
+    public void A_quoted_bracket_after_a_tab_in_a_list_item_is_part_of_the_name() =>
+        DecodesTo("x[1]:\n  - \t\"q[1]\": z",
+            new { x = new[] { new Dictionary<string, string> { ["\t\"q[1]\""] = "z" } } });
+
+    [Fact]
+    public void A_quoted_colon_after_a_no_break_space_does_not_end_the_header_name() =>
+        DecodesTo(Nbsp + "\"a:b\"[2]: 1,2", new Dictionary<string, int[]> { [Nbsp + "\"a:b\""] = [1, 2] });
+
     // A3: the first line cannot be indented, in either mode.
 
     [Theory]
