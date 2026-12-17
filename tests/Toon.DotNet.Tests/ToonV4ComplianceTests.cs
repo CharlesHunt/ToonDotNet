@@ -83,13 +83,12 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_LengthLessBracketSegment_NonStrictMode_FallsThroughToKeyValueParsing()
+    public void Decode_LengthLessBracketSegment_NonStrictMode_Throws()
     {
+        // Spec 4.4 §5.2 removed the key-value fall-through for a bad header.
         var options = new DecodeOptions { Strict = false };
 
-        var result = Toon.Decode("items[]: value", options);
-
-        Assert.Equal("value", result.GetProperty("items[]").GetString());
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode("items[]: value", options));
     }
 
     // Phase 2, step 4: v4.0.0 §9.2 requires decoders to accept the bare
@@ -521,19 +520,13 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_KeyedTabularHeader_MissingFieldList_NonStrictMode_DoesNotThrow()
+    public void Decode_KeyedTabularHeader_MissingFieldList_NonStrictMode_Throws()
     {
-        // Non-strict fall-through for a malformed header is
-        // implementation-defined (spec §14.2 "MAY"), not normative —
-        // unlike the length-less bracket case (a single, unambiguous
-        // colon), a missing-field-list keyed header has two colons on
-        // the line, so this only asserts non-strict mode tolerates it
-        // rather than pinning an exact fallback shape.
+        // Spec 4.3/4.4 §5.2: a header line that fails the grammar is an error
+        // in both modes. This used to be tolerated when not strict.
         var options = new DecodeOptions { Strict = false };
 
-        var result = Toon.Decode("users[2:]: value", options);
-
-        Assert.NotEqual(default, result.ValueKind);
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode("users[2:]: value", options));
     }
 
     [Fact]

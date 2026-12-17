@@ -10,165 +10,59 @@ namespace ToonFormat.Decode;
 internal static class ToonParser
 {
     /// <summary>
-    /// Parses an array header line.
+    /// Parses an array header line. A line is a header line when its first unquoted '['
+    /// comes before its first unquoted ':' (spec §5.2). Such a line MUST match the §6
+    /// grammar: anything else is a syntax error, in strict and non-strict mode alike.
     /// </summary>
     /// <param name="content">The line content to parse.</param>
-    /// <param name="defaultDelimiter">The default delimiter to use.</param>
-    /// <param name="strict">When true (default), a malformed bracket segment throws. When false, spec §14.2 permits falling through to key-value parsing instead (returns null).</param>
+    /// <param name="defaultDelimiter">The delimiter in force when the bracket segment names none.</param>
+    /// <param name="strict">When true (default), a repeated field name is an error; otherwise the last one wins.</param>
     /// <param name="legacyCompatibility">When true, extracted tokens (key, value, field names) are trimmed with the pre-v4 broader-whitespace rule instead of spec §12's U+0020-only rule.</param>
-    /// <returns>Parsed header information and inline values, or null if not a valid header.</returns>
+    /// <returns>Parsed header information and inline values, or null if this is not a header line.</returns>
+    /// <exception cref="InvalidOperationException">Thrown for a header line that does not match the grammar.</exception>
     public static ArrayHeaderParseResult? ParseArrayHeaderLine(string content, char defaultDelimiter, bool strict = true, bool legacyCompatibility = false)
     {
-        // All white space, not only U+0020: this copy is used just to spot a quoted name, so
-        // that a '[' inside the quotes is never taken for a header. The name itself is cut
-        // from content, where a no-break space or tab ahead of the quote stays part of it.
-        string trimmed = content.TrimStart();
-
-        // Find the bracket segment, accounting for quoted keys that may contain brackets
-        int bracketStart = -1;
-
-        // For quoted keys, find bracket after closing quote (not inside the quoted string)
-        if (StringUtils.StartsWith(trimmed, Constants.DoubleQuote))
-        {
-            int closingQuoteIndex = StringUtils.FindClosingQuote(trimmed, 0);
-            if (closingQuoteIndex == -1)
-                return null;
-
-#if NETSTANDARD2_0
-            string afterQuote = trimmed.Substring(closingQuoteIndex + 1);
-#else
-            string afterQuote = trimmed[(closingQuoteIndex + 1)..];
-#endif
-            if (!StringUtils.StartsWith(afterQuote, Constants.OpenBracket))
-                return null;
-
-            // Calculate position in original content and find bracket after the quoted key
-            int leadingWhitespace = content.Length - trimmed.Length;
-            int keyEndIndex = leadingWhitespace + closingQuoteIndex + 1;
-            bracketStart = content.IndexOf(Constants.OpenBracket, keyEndIndex);
-        }
-        else
-        {
-            // Unquoted key - find first bracket
-            bracketStart = content.IndexOf(Constants.OpenBracket);
-
-            // An unquoted key cannot contain ':', so a colon that comes before the first
-            // '[' ends the key and makes this a key-value line (spec §6). Without this,
-            // a '[' inside the VALUE (e.g. a: "[1]: x", whose quoted text the encoder
-            // wrote correctly) was taken as a header and the key came back mangled or
-            // the decode threw.
-            int firstColon = content.IndexOf(Constants.Colon);
-            if (bracketStart != -1 && firstColon != -1 && firstColon < bracketStart)
-                return null;
-        }
-
-        if (bracketStart == -1)
+        int bracketStart = FindUnquotedChar(content, Constants.OpenBracket);
+        int firstColon = FindUnquotedChar(content, Constants.Colon);
+        if (bracketStart == -1 || firstColon == -1 || firstColon < bracketStart)
             return null;
+
+        string? key = ParseHeaderKey(content, bracketStart, legacyCompatibility);
 
         int bracketEnd = content.IndexOf(Constants.CloseBracket, bracketStart);
         if (bracketEnd == -1)
-            return null;
+            throw MalformedHeader(content, "the bracket segment is not closed");
 
-        // Find the colon that comes after all brackets and braces
-        int colonIndex = bracketEnd + 1;
-        int braceEnd = colonIndex;
+        var parsedBracket = ParseBracketSegment(
+            content.Substring(bracketStart + 1, bracketEnd - bracketStart - 1), defaultDelimiter);
 
-        // Check for fields segment (braces come after bracket). Uses a
-        // brace-depth-aware search rather than a plain IndexOf so that
-        // nested field groups (v4.0.0 RFC #46, e.g.
-        // "{id,customer{name,country},total}") don't cause the outer
-        // field list's close brace to be mistaken for an inner group's.
-        int braceStart = content.IndexOf(Constants.OpenBrace, bracketEnd);
-        if (braceStart != -1 && braceStart < content.IndexOf(Constants.Colon, bracketEnd))
-        {
-            int foundBraceEnd = FindMatchingCloseBrace(content, braceStart);
-            if (foundBraceEnd != -1)
-            {
-                braceEnd = foundBraceEnd + 1;
-            }
-        }
-
-        // Now find colon after brackets and braces
-        colonIndex = content.IndexOf(Constants.Colon, Math.Max(bracketEnd, braceEnd));
-        if (colonIndex == -1)
-            return null;
-
-        // Extract and parse the key (might be quoted)
-        string? key = null;
-        if (bracketStart > 0)
-        {
-#if NETSTANDARD2_0
-            string rawKey = StringUtils.TrimToken(content.Substring(0, bracketStart), legacyCompatibility);
-#else
-            string rawKey = StringUtils.TrimToken(content[..bracketStart], legacyCompatibility);
-#endif
-            key = StringUtils.StartsWith(rawKey, Constants.DoubleQuote) ? ParseStringLiteral(rawKey, legacyCompatibility) : rawKey;
-        }
-
-#if NETSTANDARD2_0
-    string afterColon = StringUtils.TrimToken(content.Substring(colonIndex + 1), legacyCompatibility);
-    string bracketContent = content.Substring(bracketStart + 1, bracketEnd - (bracketStart + 1));
-#else
-    string afterColon = StringUtils.TrimToken(content[(colonIndex + 1)..], legacyCompatibility);
-    string bracketContent = content[(bracketStart + 1)..bracketEnd];
-#endif
-
-        // Parse the bracket segment. By this point the line has an
-        // unambiguous "...[...]...:" shape, so a malformed length (spec §6:
-        // leading zeros, negative, non-numeric) is a genuine syntax error
-        // in strict mode — propagate rather than silently falling through
-        // to key-value parsing. Non-strict mode MAY fall through instead
-        // (spec §14.2); it's a choice, not a requirement, so strict mode
-        // keeps the stricter (and previously the only) behavior.
-        BracketParseResult parsedBracket;
-        if (strict)
-        {
-            parsedBracket = ParseBracketSegment(bracketContent, defaultDelimiter, legacyCompatibility);
-        }
-        else
-        {
-            try
-            {
-                parsedBracket = ParseBracketSegment(bracketContent, defaultDelimiter, legacyCompatibility);
-            }
-            catch (InvalidOperationException)
-            {
-                return null;
-            }
-        }
-
-        // Check for fields segment
+        // Spec §6: ']' is followed directly by the field list or the colon.
+        int position = bracketEnd + 1;
         TabularField[]? fields = null;
-        if (braceStart != -1 && braceStart < colonIndex)
+        if (position < content.Length && content[position] == Constants.OpenBrace)
         {
-            int foundBraceEnd = FindMatchingCloseBrace(content, braceStart);
-            if (foundBraceEnd != -1 && foundBraceEnd < colonIndex)
-            {
-#if NETSTANDARD2_0
-                string fieldsContent = content.Substring(braceStart + 1, foundBraceEnd - (braceStart + 1));
-#else
-                string fieldsContent = content[(braceStart + 1)..foundBraceEnd];
-#endif
-                // Fields are always comma-delimited, regardless of the
-                // data delimiter, and may contain nested field groups
-                // (v4.0.0 RFC #46).
-                fields = ParseFieldList(fieldsContent, legacyCompatibility);
-            }
+            int braceEnd = FindMatchingCloseBrace(content, position);
+            if (braceEnd == -1)
+                throw MalformedHeader(content, "the field list has an unmatched brace");
+
+            // Fields are comma-delimited, whatever the data delimiter, and may
+            // contain nested field groups (v4.0.0 RFC #46).
+            fields = ParseFieldList(content.Substring(position + 1, braceEnd - position - 1), strict, legacyCompatibility);
+            position = braceEnd + 1;
         }
 
-        // Spec §9.5: a keyed-tabular header's field list is REQUIRED. A
-        // keyed-seg bracket with no fields segment is a malformed header
-        // — same strict/non-strict fall-through convention as the
-        // length-less bracket segment case above.
+        if (position >= content.Length || content[position] != Constants.Colon)
+            throw MalformedHeader(content, "expected ':' straight after the bracket segment or field list");
+
+        // Spec §9.5: a keyed-tabular header's field list is REQUIRED.
         if (parsedBracket.IsKeyedTabular && fields == null)
-        {
-            if (strict)
-            {
-                throw new InvalidOperationException($"Keyed tabular header requires a field list: {content}");
-            }
+            throw new InvalidOperationException($"Keyed tabular header requires a field list: {content}");
 
-            return null;
-        }
+        string afterColon = StringUtils.TrimToken(content.Substring(position + 1), legacyCompatibility);
+
+        // Spec §6: a header with a field list carries no inline content.
+        if (fields != null && afterColon.Length > 0)
+            throw MalformedHeader(content, "a tabular or keyed header takes no inline values");
 
         var header = new ArrayHeaderInfo
         {
@@ -195,6 +89,28 @@ internal static class ToonParser
     }
 
     /// <summary>
+    /// Reads the key in front of a header's bracket segment, or null for a keyless header.
+    /// </summary>
+    private static string? ParseHeaderKey(string content, int bracketStart, bool legacyCompatibility)
+    {
+        string text = content.Substring(0, bracketStart);
+
+        // Spaces ahead of the key are not part of it: a list item may have several after its hyphen.
+        text = legacyCompatibility ? text.TrimStart() : text.TrimStart(Constants.Space);
+        if (text.Length == 0)
+            return null;
+
+        // Spec §6: no white space (§1.2: SP or HTAB) between a key and its bracket segment.
+        if (StringUtils.EndsWith(text, Constants.Space) || StringUtils.EndsWith(text, Constants.Tab))
+            throw MalformedHeader(content, "white space between the key and '['");
+
+        return ParseStringLiteral(text, legacyCompatibility);
+    }
+
+    private static InvalidOperationException MalformedHeader(string content, string reason) =>
+        new InvalidOperationException($"Malformed header ({reason}): {content}");
+
+    /// <summary>
     /// Result of parsing bracket segment.
     /// </summary>
     private class BracketParseResult
@@ -215,7 +131,7 @@ internal static class ToonParser
     /// <summary>
     /// Parses a bracket segment to extract length, delimiter, and length marker information.
     /// </summary>
-    private static BracketParseResult ParseBracketSegment(string seg, char defaultDelimiter, bool legacyCompatibility)
+    private static BracketParseResult ParseBracketSegment(string seg, char defaultDelimiter)
     {
         bool hasLengthMarker = false;
         string content = seg;
@@ -225,11 +141,7 @@ internal static class ToonParser
         {
             hasLengthMarker = true;
             // Remove leading length marker char
-#if NETSTANDARD2_0
             content = content.Substring(1);
-#else
-            content = content[1..];
-#endif
         }
 
         // Check for delimiter suffix
@@ -237,28 +149,13 @@ internal static class ToonParser
         if (StringUtils.EndsWith(content, Constants.Tab))
         {
             delimiter = Constants.Delimiters.Tab;
-#if NETSTANDARD2_0
             content = content.Substring(0, content.Length - 1);
-#else
-            content = content[..^1];
-#endif
         }
         else if (StringUtils.EndsWith(content, Constants.Pipe))
         {
             delimiter = Constants.Delimiters.Pipe;
-#if NETSTANDARD2_0
             content = content.Substring(0, content.Length - 1);
-#else
-            content = content[..^1];
-#endif
         }
-
-        // Spec §12: decoders trim exactly U+0020 around tokens (broader
-        // whitespace under LegacyCompatibility). Trimmed here, after the
-        // delimiter-suffix check above, so a real tab/pipe delimiter
-        // marker (checked via EndsWith) is never mistaken for trimmable
-        // padding.
-        content = StringUtils.TrimToken(content, legacyCompatibility);
 
         // Spec §6 keyed-seg grammar (v4.0.0 RFC #57, §9.5 keyed tabular
         // form for objects): "[" length ":" [ delimsym ] "]" — a literal
@@ -272,25 +169,22 @@ internal static class ToonParser
         if (StringUtils.EndsWith(content, Constants.Colon))
         {
             isKeyedTabular = true;
-#if NETSTANDARD2_0
             content = content.Substring(0, content.Length - 1);
-#else
-            content = content[..^1];
-#endif
         }
 
-        // Spec §6: length is a non-negative integer with no leading zeros;
-        // a single "0" is the only canonical zero form.
-        if (content.Length == 0 || (content.Length > 1 && content[0] == '0'))
+        // Spec §6: length is a non-negative integer with no leading zeros; a single "0"
+        // is the only canonical zero form. Nothing else, white space included, may stand
+        // in the segment.
+        if (content.Length == 0 || (content.Length > 1 && content[0] == '0') || content.Any(c => c < '0' || c > '9'))
         {
             throw new InvalidOperationException($"Invalid array length: {seg}");
         }
 
-        // NumberStyles.None additionally rejects a leading sign, so "-1"
-        // fails here too.
+        // Spec §6: N has no upper bound. A length too large for int still forms a
+        // header; its count simply cannot be met.
         if (!int.TryParse(content, NumberStyles.None, CultureInfo.InvariantCulture, out int length))
         {
-            throw new InvalidOperationException($"Invalid array length: {seg}");
+            length = int.MaxValue;
         }
 
         return new BracketParseResult
@@ -353,14 +247,27 @@ internal static class ToonParser
     /// <summary>
     /// Parses a tabular header's field list (spec §9.3/§9.5), including
     /// any nested field groups (v4.0.0 RFC #46, e.g. "customer{name,country}").
+    /// Every list needs at least one entry, and no entry may be empty.
     /// </summary>
-    private static TabularField[] ParseFieldList(string content, bool legacyCompatibility)
+    private static TabularField[] ParseFieldList(string content, bool strict, bool legacyCompatibility)
     {
         var segments = SplitTopLevelFieldSegments(content, legacyCompatibility);
+        if (segments.Length == 0)
+        {
+            throw new InvalidOperationException("Empty field list");
+        }
+
         var fields = new TabularField[segments.Length];
+        var names = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < segments.Length; i++)
         {
-            fields[i] = ParseFieldSegment(segments[i], legacyCompatibility);
+            fields[i] = ParseFieldSegment(segments[i], strict, legacyCompatibility);
+
+            // Spec §14.2: a name may appear once per list. Non-strict: the last one wins.
+            if (!names.Add(fields[i].Name) && strict)
+            {
+                throw new InvalidOperationException($"Duplicate field name: {fields[i].Name}");
+            }
         }
         return fields;
     }
@@ -369,9 +276,14 @@ internal static class ToonParser
     /// Parses one field-list segment into a leaf field or a nested field
     /// group.
     /// </summary>
-    private static TabularField ParseFieldSegment(string segment, bool legacyCompatibility)
+    private static TabularField ParseFieldSegment(string segment, bool strict, bool legacyCompatibility)
     {
         string trimmed = StringUtils.TrimToken(segment, legacyCompatibility);
+        if (trimmed.Length == 0)
+        {
+            throw new InvalidOperationException("Empty field entry in a field list");
+        }
+
         int braceStart = FindUnquotedChar(trimmed, Constants.OpenBrace);
 
         if (braceStart == -1)
@@ -379,26 +291,23 @@ internal static class ToonParser
             return new TabularField { Name = ParseStringLiteral(trimmed, legacyCompatibility), Children = null };
         }
 
-        if (trimmed.Length == 0 || trimmed[trimmed.Length - 1] != Constants.CloseBrace)
+        // Spec §6: a group follows its name directly, with no white space, and ends the entry.
+        if (braceStart == 0 ||
+            trimmed[braceStart - 1] == Constants.Space ||
+            trimmed[braceStart - 1] == Constants.Tab ||
+            FindMatchingCloseBrace(trimmed, braceStart) != trimmed.Length - 1)
         {
             throw new InvalidOperationException($"Malformed nested field group: {segment}");
         }
 
-#if NETSTANDARD2_0
-        string namePart = StringUtils.TrimToken(trimmed.Substring(0, braceStart), legacyCompatibility);
+        string namePart = trimmed.Substring(0, braceStart);
         string innerContent = trimmed.Substring(braceStart + 1, trimmed.Length - braceStart - 2);
-#else
-        string namePart = StringUtils.TrimToken(trimmed[..braceStart], legacyCompatibility);
-        string innerContent = trimmed[(braceStart + 1)..^1];
-#endif
 
-        var children = ParseFieldList(innerContent, legacyCompatibility);
-        if (children.Length == 0)
+        return new TabularField
         {
-            throw new InvalidOperationException($"Empty nested field group: {segment}");
-        }
-
-        return new TabularField { Name = ParseStringLiteral(namePart, legacyCompatibility), Children = children };
+            Name = ParseStringLiteral(namePart, legacyCompatibility),
+            Children = ParseFieldList(innerContent, strict, legacyCompatibility)
+        };
     }
 
     /// <summary>
@@ -564,21 +473,6 @@ internal static class ToonParser
     }
 
     /// <summary>
-    /// Parses a key token from content.
-    /// </summary>
-    public static KeyParseResult ParseKeyToken(string content, int start, bool legacyCompatibility = false)
-    {
-        if (content[start] == Constants.DoubleQuote)
-        {
-            return ParseQuotedKey(content, start);
-        }
-        else
-        {
-            return ParseUnquotedKey(content, start, legacyCompatibility);
-        }
-    }
-
-    /// <summary>
     /// Result of parsing a key.
     /// </summary>
     public class KeyParseResult
@@ -593,64 +487,27 @@ internal static class ToonParser
     }
 
     /// <summary>
-    /// Parses an unquoted key.
+    /// Parses a key token: the text from <paramref name="start"/> to the first unquoted
+    /// colon (spec §5.2, §7.4). A token that starts with a quote must be a complete quoted
+    /// string; any other token is the key as written.
     /// </summary>
-    private static KeyParseResult ParseUnquotedKey(string content, int start, bool legacyCompatibility = false)
+    public static KeyParseResult ParseKeyToken(string content, int start, bool legacyCompatibility = false)
     {
-        int end = start;
-        while (end < content.Length && content[end] != Constants.Colon)
+        string rest = content.Substring(start);
+        int colon = FindUnquotedChar(rest, Constants.Colon);
+        if (colon == -1)
         {
-            end++;
+            throw new InvalidOperationException(
+                StringUtils.StartsWith(rest, Constants.DoubleQuote) && StringUtils.FindClosingQuote(rest, 0) == -1
+                    ? "Unterminated quoted key"
+                    : "Missing colon after key");
         }
 
-        // Validate that a colon was found
-        if (end >= content.Length || content[end] != Constants.Colon)
+        return new KeyParseResult
         {
-            throw new InvalidOperationException("Missing colon after key");
-        }
-
-#if NETSTANDARD2_0
-    string key = StringUtils.TrimToken(content.Substring(start, end - start), legacyCompatibility);
-#else
-    string key = StringUtils.TrimToken(content[start..end], legacyCompatibility);
-#endif
-
-        // Skip the colon
-        end++;
-
-        return new KeyParseResult { Key = key, End = end };
-    }
-
-    /// <summary>
-    /// Parses a quoted key.
-    /// </summary>
-    private static KeyParseResult ParseQuotedKey(string content, int start)
-    {
-        // Find the closing quote, accounting for escaped quotes
-        int closingQuoteIndex = StringUtils.FindClosingQuote(content, start);
-
-        if (closingQuoteIndex == -1)
-        {
-            throw new InvalidOperationException("Unterminated quoted key");
-        }
-
-        // Extract and unescape the key content
-#if NETSTANDARD2_0
-    string keyContent = content.Substring(start + 1, closingQuoteIndex - (start + 1));
-#else
-    string keyContent = content[(start + 1)..closingQuoteIndex];
-#endif
-        string key = StringUtils.UnescapeString($"\"{keyContent}\"");
-        int end = closingQuoteIndex + 1;
-
-        // Validate and skip colon after quoted key
-        if (end >= content.Length || content[end] != Constants.Colon)
-        {
-            throw new InvalidOperationException("Missing colon after key");
-        }
-        end++;
-
-        return new KeyParseResult { Key = key, End = end };
+            Key = ParseStringLiteral(rest.Substring(0, colon), legacyCompatibility),
+            End = start + colon + 1
+        };
     }
 
     /// <summary>

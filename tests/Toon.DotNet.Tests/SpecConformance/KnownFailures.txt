@@ -16,8 +16,9 @@
 # Phase 1 (line preparation): 15 P1 cases removed, decode/whitespace#12 (labelled P3 D1, fixed by the
 # trailing-space strip), and encode/primitives#37 (labelled P5 F2, moved up so the library can read its
 # own output); now 102 fixture cases (83 decode, 19 encode); phase sizes P2=52 P3=28 P4=3 P5=19.
+# 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
+# 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/arrays-primitive#16  P2 B2 §6 keeps a header whose length exceeds integer range in non-strict mode
 decode/arrays-tabular#10  P2 B6 §9.3 parses nested field groups with the pipe delimiter
 decode/arrays-tabular#20  P2 B6 §9.3 parses an unquoted colon after the active delimiter in a tabular row as data
 decode/delimiters#10  P2 B6 §11 parses root-level array of objects with tab delimiter
@@ -27,38 +28,9 @@ decode/delimiters#2  P2 B6 §11 parses tabular arrays with tab delimiter
 decode/delimiters#21  P2 B6 §11 parses tabular headers with keys containing a delimiter
 decode/delimiters#3  P2 B6 §11 parses tabular arrays with pipe delimiter
 decode/objects-keyed#3  P2 B6 §9.5 parses keyed headers with the pipe and tab delimiters
-decode/objects#44  P2 B1 §7.4 parses a quoted key followed by spaces before the colon
-decode/objects#49  P2 B1 §5.2 parses keys whose closed mid-token quote span hides a colon or a bracket segment, or precedes one
-decode/root-form#11  P2 B1 §5.2 parses a root primitive whose bracket segment and colon follow an unclosed quote
 decode/validation-errors#10  P2 B6 §11.2 throws on row width mismatch when rows use a different delimiter than the active delimiter
-decode/validation-errors#11  P2 B2 §6 throws on extra brackets between bracket segment and colon
-decode/validation-errors#12  P2 B2 §6 throws on text between bracket segment and colon
-decode/validation-errors#16  P2 B1 §5.2 throws on a header line with an unclosed bracket segment
-decode/validation-errors#17  P2 B1 §5.2 throws on a keyed header line without its colon
-decode/validation-errors#18  P2 B1 §5.2 throws on a keyed header line without its colon in non-strict mode
-decode/validation-errors#28  P2 B2 §6 throws on whitespace between bracket segment and colon
-decode/validation-errors#29  P2 B2 §6 throws on whitespace between bracket segment and field list
-decode/validation-errors#30  P2 B2 §6 throws on whitespace between a field list and the header colon
-decode/validation-errors#35  P2 B3 §14.2 throws on empty field list
-decode/validation-errors#37  P2 B3 §14.2 throws on unmatched brace in field list
-decode/validation-errors#38  P2 B3 §6 throws on an unmatched closing brace after a field list
-decode/validation-errors#39  P2 B3 §9.3 throws on duplicate field names at the same field-list level in strict mode
-decode/validation-errors#48  P2 B4 §14.2 throws on inline content after a keyed header colon
-decode/validation-errors#54  P2 B5 §6 throws on keyless array header in object field position
-decode/validation-errors#55  P2 B5 §6 throws on keyless array header in object field position in non-strict mode
-decode/validation-errors#56  P2 B5 §6 throws on keyless array header after a depth-0 field
-decode/validation-errors#57  P2 B5 §6 throws on keyless array header as a later field of a list-item object
 decode/validation-errors#58  P2 B5 §6 throws on keyless fields-bearing header as list item
 decode/validation-errors#59  P2 B5 §6 throws on keyless fields-bearing header as list item in non-strict mode
-decode/validation-errors#60  P2 B4 §6 throws on inline content after tabular header
-decode/validation-errors#61  P2 B4 §6 throws on a fields-bearing header with inline content in non-strict mode
-decode/validation-errors#62  P2 B4 §6 throws on a fields-bearing header with inline content after a list-item hyphen in non-strict mode
-decode/validation-errors#63  P2 B4 §6 throws on inline content after root tabular header
-decode/validation-errors#64  P2 B4 §6 throws on a tab after a fields-bearing header's colon
-decode/validation-errors#65  P2 B2 §6 throws on whitespace between a key and its bracket segment
-decode/validation-errors#66  P2 B2 §6 throws on a space before the bracket segment in non-strict mode
-decode/validation-errors#67  P2 B2 §6 throws on a tab between a key and its bracket segment
-decode/validation-errors#68  P2 B3 §9.3 throws on duplicate field names inside a nested field group
 decode/validation-errors#72  P2 B2 §6 throws on the removed [#N] length marker in a root header
 decode/validation-errors#73  P2 B2 §6 throws on the removed [#N] length marker in a field header
 decode/validation-errors#74  P2 B2 §6 throws on the removed [#N] length marker in a keyless list-item header
@@ -66,9 +38,6 @@ decode/validation-errors#75  P2 B2 §6 throws on the removed [#N] length marker 
 decode/validation-errors#82  P2 B6 §6 throws on a header delimiter mismatch inside a nested field group that row widths do not expose
 decode/validation-errors#83  P2 B6 §6 throws on a tab field list after a pipe delimiter symbol in non-strict mode
 decode/validation-errors#84  P2 B6 §6 throws on a pipe field list after a bracket segment without a delimiter symbol in non-strict mode
-decode/validation-errors#90  P2 B3 §6 throws on an empty field entry
-decode/validation-errors#91  P2 B3 §6 throws on a space between a field name and its nested field group
-decode/validation-errors#92  P2 B3 §6 throws on a nested field group without a name
 decode/arrays-nested#18  P3 C1 §14.4 keeps every list item when the count mismatches in non-strict mode
 decode/arrays-nested#24  P3 C1 §14.4 keeps list items under a legacy [0] header in non-strict mode
 decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object

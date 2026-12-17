@@ -87,7 +87,7 @@ internal static class ToonDecoder
         }
 
         // Check for single primitive value
-        if (cursor.Length == 1 && !IsKeyValueLine(first))
+        if (cursor.Length == 1 && !ToonParser.HasUnquotedColon(first.Content))
         {
             cursor.Advance();
             return LiteralUtils.ParsePrimitiveToken(first.Content, options.LegacyCompatibility);
@@ -95,35 +95,6 @@ internal static class ToonDecoder
 
         // Default to object
         return DecodeObject(cursor, 0, options);
-    }
-
-    /// <summary>
-    /// Checks if a line represents a key-value pair.
-    /// </summary>
-    private static bool IsKeyValueLine(ParsedLine line)
-    {
-        string content = line.Content;
-        
-        // Look for unquoted colon or quoted key followed by colon
-        if (StringUtils.StartsWith(content, Constants.DoubleQuote))
-        {
-            // Quoted key - find the closing quote
-            int closingQuoteIndex = StringUtils.FindClosingQuote(content, 0);
-            if (closingQuoteIndex == -1)
-                return false;
-            
-            // Check if colon exists after quoted key (may have array/brace syntax between)
-#if NETSTANDARD2_0
-            return content.Substring(closingQuoteIndex + 1).Contains(Constants.Colon.ToString());
-#else
-            return content[(closingQuoteIndex + 1)..].Contains(Constants.Colon);
-#endif
-        }
-        else
-        {
-            // Unquoted key - look for first colon not inside quotes
-            return content.Contains(Constants.Colon);
-        }
     }
 
     /// <summary>
@@ -188,8 +159,15 @@ internal static class ToonDecoder
         // a keyed-tabular field header (spec §9.5), which reuses the same
         // header shape but decodes to an object, not an array.
         var arrayHeader = ToonParser.ParseArrayHeaderLine(content, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility);
-        if (arrayHeader != null && arrayHeader.Header.Key != null)
+        if (arrayHeader != null)
         {
+            // Spec §6: a keyless header may stand only at the root or as a list item, and
+            // both are handled before this point.
+            if (arrayHeader.Header.Key == null)
+            {
+                throw new InvalidOperationException($"A header without a key cannot be an object field: {content}");
+            }
+
             var value = arrayHeader.Header.IsKeyedTabular
                 ? DecodeKeyedTabularObject(arrayHeader.Header, cursor, baseDepth, options)
                 : DecodeArrayFromHeader(arrayHeader.Header, arrayHeader.InlineValues, cursor, baseDepth, options);

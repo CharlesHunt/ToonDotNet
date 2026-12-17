@@ -578,32 +578,22 @@ public class ToonParserTests
     }
 
     [Fact]
-    public void ParseArrayHeaderLine_UnterminatedBracket_ReturnsNull()
+    public void ParseArrayHeaderLine_UnterminatedBracket_Throws()
     {
-        // Arrange
+        // Spec §5.2: '[' before the first colon makes this a header line, so
+        // an unclosed bracket segment is a syntax error.
         var input = "items[3: value";
 
-        // Act
-        var result = ToonParser.ParseArrayHeaderLine(input, ',');
-
-        // Assert
-        Assert.Null(result);
+        Assert.Throws<InvalidOperationException>(() => ToonParser.ParseArrayHeaderLine(input, ','));
     }
 
     [Fact]
-    public void ParseArrayHeaderLine_WithFieldsAndInlineValues_ParsesBoth()
+    public void ParseArrayHeaderLine_WithFieldsAndInlineValues_Throws()
     {
-        // Arrange
+        // Spec §6: a header with a field list carries no inline content.
         var input = "data[2]{id,name}: 1,Alice";
 
-        // Act
-        var result = ToonParser.ParseArrayHeaderLine(input, ',');
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal(2, result.Header.Fields!.Length);
-        Assert.NotNull(result.InlineValues);
-        Assert.Equal(2, result.InlineValues.Length);
+        Assert.Throws<InvalidOperationException>(() => ToonParser.ParseArrayHeaderLine(input, ','));
     }
 
     [Fact]
@@ -636,18 +626,13 @@ public class ToonParserTests
     }
 
     [Fact]
-    public void ParseArrayHeaderLine_WithWhitespace_ParsesCorrectly()
+    public void ParseArrayHeaderLine_WithWhitespaceInHeader_Throws()
     {
-        // Arrange
+        // Spec §6: no white space between key, bracket segment and colon, or
+        // inside the bracket segment.
         var input = "  items  [  3  ]  :  1,2,3  ";
 
-        // Act
-        var result = ToonParser.ParseArrayHeaderLine(input, ',');
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal("items", result.Header.Key);
-        Assert.Equal(3, result.Header.Length);
+        Assert.Throws<InvalidOperationException>(() => ToonParser.ParseArrayHeaderLine(input, ','));
     }
 
     [Fact]
