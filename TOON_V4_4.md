@@ -263,7 +263,7 @@ Gaps A5 and D1 are not listed because they only make the decoder accept more. "W
 | B2 | `[#N]` length markers | both | Legacy option (shape 2) |
 | B2 | The `(|)` or `(<TAB>)` marker that 1.0.0 to 1.5.2 write for tab and pipe delimiters. Only empty arrays, single values and one-column tables with it read today | both | None (open issue O4) |
 | B3 | Malformed field lists (`{a,}`, nameless or space-preceded nested group, unmatched braces); duplicate field names | both; duplicates are last-wins when non-strict | None |
-| B4 | Inline content after a tabular or keyed header | both | None |
+| B4 | Inline content after a tabular or keyed header, including a tab or a Unicode space on its own | both | None for real content. A suffix that is only white space is still read under `LegacyCompatibility`, whose existing trimming removes it |
 | B5 | A keyless header outside its allowed positions | both | Legacy option for `- [N]{…}:` only (shape 3) |
 | B6 | A comma field list under a tab or pipe bracket | both | Legacy option (shape 1) |
 | C2 | A row or entry with too few or too many cells (today non-strict pads with `null` or ignores extras) | non-strict newly | None |

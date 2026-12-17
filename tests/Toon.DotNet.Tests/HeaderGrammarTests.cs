@@ -138,6 +138,18 @@ public class HeaderGrammarTests
 
     // LegacyCompatibility widens which white space is trimmed; it does not relax the grammar.
 
+    [Theory]
+    [InlineData("a[1]{x}:\t\n  1", "{\"a\":[{\"x\":1}]}")]
+    [InlineData("a[1]{x}: \n  1", "{\"a\":[{\"x\":1}]}")]
+    [InlineData("[1]{x}: \t \n  1", "[{\"x\":1}]")]
+    [InlineData("a[1:]{x}:\t\n  k: 1", "{\"a\":{\"k\":{\"x\":1}}}")]
+    public void Only_legacy_compatibility_trims_other_white_space_after_a_tabular_header(string toon, string expected)
+    {
+        IsRejected(toon, strict: true);
+        IsRejected(toon, strict: false);
+        DecodesTo(toon, expected, new DecodeOptions { LegacyCompatibility = true });
+    }
+
     [Fact]
     public void Legacy_compatibility_still_trims_a_no_break_space_from_a_key_before_a_bracket() =>
         DecodesTo("a" + Nbsp + "[1]: x", "{\"a\":[\"x\"]}", new DecodeOptions { LegacyCompatibility = true });
@@ -146,6 +158,7 @@ public class HeaderGrammarTests
     [InlineData("a [1]: x")]
     [InlineData("a[1]extra: x")]
     [InlineData("a[1]{x}: 1")]
+    [InlineData("a[1]{x}:\t9\n  1")] // trimming the tab leaves real content
     public void Legacy_compatibility_does_not_accept_a_malformed_header(string toon) =>
         Assert.Throws<InvalidOperationException>(() =>
             Toon.Decode(toon, new DecodeOptions { LegacyCompatibility = true }));
