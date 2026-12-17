@@ -94,6 +94,25 @@ public class DecodeOptions
     /// v3-vs-v4 selection.
     /// </summary>
     public bool LegacyCompatibility { get; set; } = false;
+
+    /// <summary>
+    /// When true, also reads forms that this library wrote but that the TOON
+    /// specification rejects. Defaults to <c>false</c>. It only turns errors into
+    /// successful decodes: a document that decodes without it decodes to the same
+    /// value with it.
+    /// <para>
+    /// The form it currently affects is a comma-separated field list under a tab or
+    /// pipe delimiter, such as <c>items[2|]{sku,qty}:</c>. Encoding with
+    /// <see cref="ToonSpecVersion.V3"/> still writes it, so reading that output
+    /// needs this option.
+    /// </para>
+    /// <para>
+    /// It is meant for reading old data and is independent of
+    /// <see cref="LegacyCompatibility"/> and <see cref="Strict"/>. Re-encoding with
+    /// the current encoder removes the need for it.
+    /// </para>
+    /// </summary>
+    public bool AcceptLegacyToonDotNetFormats { get; set; } = false;
 }
 
 /// <summary>

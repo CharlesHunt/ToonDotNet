@@ -169,7 +169,7 @@ public class DataTableEncodingTests
         var result = Toon.Encode(table, options);
 
         // Assert
-        Assert.Contains("[2|]{id,name}:", result);
+        Assert.Contains("[2|]{id|name}:", result);
         Assert.Contains("1|Alice", result);
         Assert.Contains("2|Bob", result);
     }

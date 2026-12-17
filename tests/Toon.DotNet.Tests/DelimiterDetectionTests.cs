@@ -13,7 +13,7 @@ public class DelimiterDetectionTests
     public void Decode_TabularArrayWithPipeDelimiter_UsesDetectedDelimiter()
     {
         // Arrange - Pipe delimiter explicitly in bracket
-        var toon = "users[2|]{id,name}:\n  1|Alice\n  2|Bob";
+        var toon = "users[2|]{id|name}:\n  1|Alice\n  2|Bob";
 
         // Act
         var result = Toon.Decode(toon);
@@ -69,7 +69,7 @@ public class DelimiterDetectionTests
     public void Decode_TabularArrayWithCommaInValues_RequiresPipeDelimiter()
     {
         // Arrange - Values contain commas, so pipe delimiter is needed
-        var toon = "addresses[2|]{id,address}:\n  1|123 Main St, Apt 4\n  2|456 Oak Ave, Suite 10";
+        var toon = "addresses[2|]{id|address}:\n  1|123 Main St, Apt 4\n  2|456 Oak Ave, Suite 10";
 
         // Act
         var result = Toon.Decode(toon);
@@ -128,7 +128,7 @@ tabArray[3	]: x	y	z";
     public void Decode_TabularArrayWithPipeAndQuotedValues_ParsesCorrectly()
     {
         // Arrange - Pipe delimiter with quoted values that contain pipes
-        var toon = "data[2|]{id,description}:\n  1|\"contains | pipe\"\n  2|\"another | value\"";
+        var toon = "data[2|]{id|description}:\n  1|\"contains | pipe\"\n  2|\"another | value\"";
 
         // Act
         var result = Toon.Decode(toon);
@@ -164,7 +164,7 @@ tabArray[3	]: x	y	z";
     {
         // Arrange
         var toon = @"config:
-  settings[2|]{key,value}:
+  settings[2|]{key|value}:
     timeout|30
     maxRetries|5
   tags[3|]: prod|stable|v1";

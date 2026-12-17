@@ -76,7 +76,7 @@ internal static class ToonDecoder
         // to an object rather than an array).
         if (ToonParser.IsArrayHeaderAfterHyphen(first.Content, options.LegacyCompatibility))
         {
-            var headerInfo = ToonParser.ParseArrayHeaderLine(first.Content, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility);
+            var headerInfo = ToonParser.ParseArrayHeaderLine(first.Content, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
             if (headerInfo != null)
             {
                 cursor.Advance(); // Move past the header line
@@ -158,7 +158,7 @@ internal static class ToonDecoder
         // Check for array header first (before parsing key). Also covers
         // a keyed-tabular field header (spec §9.5), which reuses the same
         // header shape but decodes to an object, not an array.
-        var arrayHeader = ToonParser.ParseArrayHeaderLine(content, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility);
+        var arrayHeader = ToonParser.ParseArrayHeaderLine(content, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
         if (arrayHeader != null)
         {
             // Spec §6: a keyless header may stand only at the root or as a list item, and
@@ -482,7 +482,7 @@ internal static class ToonDecoder
                 {
                     // Spec §6: absence of a delimiter suffix means comma,
                     // never inherited from the parent array's delimiter.
-                    var nestedHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility);
+                    var nestedHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
                     if (nestedHeader != null)
                     {
                         var nestedArray = DecodeArrayFromHeader(nestedHeader.Header, nestedHeader.InlineValues, cursor, expectedDepth, options);
@@ -498,7 +498,7 @@ internal static class ToonDecoder
                     // sit at hyphenDepth+2, not hyphenDepth+1, so they don't
                     // collide with this object's remaining fields (read
                     // below at expectedDepth+1).
-                    var firstFieldHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility);
+                    var firstFieldHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
                     string key;
                     JsonElement value;
 
