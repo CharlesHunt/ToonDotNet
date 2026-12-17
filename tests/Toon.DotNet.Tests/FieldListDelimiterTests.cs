@@ -124,7 +124,7 @@ public class FieldListDelimiterTests
         Assert.Contains($"items[2{d}]{{sku{d}size{{w{d}h}}}}:", toon);
         Assert.Contains($"byName[2:{d}]{{x{d}y}}:", toon);
         Assert.Contains($"- t[1{d}]{{x{d}y}}:", toon);
-        Assert.Contains($"- [1{d}]{{x{d}y}}:", toon);
+        Assert.Contains($"- [1{d}]:", toon); // no field list in a list item, only the delimiter
         DecodesTo(toon, Source, Options(strict: true));
         DecodesTo(toon, Source, Options(strict: false));
     }

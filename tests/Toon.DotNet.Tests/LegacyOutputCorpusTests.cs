@@ -25,10 +25,12 @@ public class LegacyOutputCorpusTests
 
     // The shapes the decoder already rejects by default. Shape 5 is not readable at all yet.
     public static IEnumerable<object[]> NeedingTheOption =>
-        Names(r => !r.Shapes.Contains(5) && r.Shapes.Contains(1));
+        Names(r => !r.Shapes.Contains(5) && IsRejectedByDefault(r));
 
     public static IEnumerable<object[]> ReadableByDefault =>
-        Names(r => !r.Shapes.Contains(5) && !r.Shapes.Contains(1));
+        Names(r => !r.Shapes.Contains(5) && !IsRejectedByDefault(r));
+
+    private static bool IsRejectedByDefault(Saved r) => r.Shapes.Contains(1) || r.Shapes.Contains(3);
 
     public static IEnumerable<object[]> FirstFieldTabularAtShallowDepth =>
         Names(r => r.Shapes.Contains(5));

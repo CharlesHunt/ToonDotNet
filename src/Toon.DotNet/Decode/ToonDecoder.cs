@@ -485,6 +485,16 @@ internal static class ToonDecoder
                     var nestedHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
                     if (nestedHeader != null)
                     {
+                        // Spec §6: a keyless header may carry a field list only at the
+                        // document root. This library used to write the tabular (not the
+                        // keyed) form here, so that one is readable on request.
+                        if (nestedHeader.Header.Fields != null &&
+                            (nestedHeader.Header.IsKeyedTabular || !options.AcceptLegacyToonDotNetFormats))
+                        {
+                            throw new InvalidOperationException(
+                                $"Line {line.LineNumber}: a header without a key may have a field list only at the root of a document: {itemContent}");
+                        }
+
                         var nestedArray = DecodeArrayFromHeader(nestedHeader.Header, nestedHeader.InlineValues, cursor, expectedDepth, options);
                         items.Add(nestedArray);
                         continue;

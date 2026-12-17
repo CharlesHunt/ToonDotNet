@@ -101,10 +101,11 @@ public class DecodeOptions
     /// successful decodes: a document that decodes without it decodes to the same
     /// value with it.
     /// <para>
-    /// The form it currently affects is a comma-separated field list under a tab or
-    /// pipe delimiter, such as <c>items[2|]{sku,qty}:</c>. Encoding with
-    /// <see cref="ToonSpecVersion.V3"/> still writes it, so reading that output
-    /// needs this option.
+    /// It currently affects two forms: a comma-separated field list under a tab or
+    /// pipe delimiter, such as <c>items[2|]{sku,qty}:</c>, and a tabular header
+    /// without a key inside a list item, such as <c>- [2]{sku,qty}:</c>. Encoding
+    /// with <see cref="ToonSpecVersion.V3"/> still writes the first, so reading that
+    /// output needs this option.
     /// </para>
     /// <para>
     /// It is meant for reading old data and is independent of

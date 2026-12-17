@@ -456,28 +456,19 @@ internal static class ToonEncoder
         }
         else if (Normalizer.IsJsonArray(value))
         {
-            // A non-primitive array as a list item (e.g. an array-of-arrays,
-            // or an array of objects that isn't tabular-eligible): spec
-            // §9.2/§9.4 requires the expanded "- [M<delim?>]:" header form
-            // with items at depth+1, not the inline shorthand above.
+            // A non-primitive array as a list item (an array of arrays or of
+            // objects): spec §9.4 requires the "- [M<delim?>]:" header with
+            // items at depth+1, not the inline shorthand above. Tabular form is
+            // not available here, even for uniform objects, because a keyless
+            // header may carry a field list only at the root (§6). That holds
+            // under V3 too.
             var elements = value.EnumerateArray().ToArray();
-            var tabularHeader = Normalizer.IsArrayOfObjects(value) ? ExtractTabularHeader(elements, options.SpecVersion) : null;
+            string header = Primitives.FormatHeader(elements.Length, null, options.Delimiter, options.LengthMarker);
+            writer.Push(depth, $"{Constants.ListItemPrefix}{header}");
 
-            if (tabularHeader != null)
+            foreach (var item in elements)
             {
-                string formattedHeader = Primitives.FormatHeader(elements.Length, null, options.Delimiter, options.LengthMarker, tabularHeader, options.SpecVersion);
-                writer.Push(depth, $"{Constants.ListItemPrefix}{formattedHeader}");
-                WriteTabularRows(elements, tabularHeader, writer, depth + 1, options);
-            }
-            else
-            {
-                string header = Primitives.FormatHeader(elements.Length, null, options.Delimiter, options.LengthMarker);
-                writer.Push(depth, $"{Constants.ListItemPrefix}{header}");
-
-                foreach (var item in elements)
-                {
-                    EncodeListItemValue(item, writer, depth + 1, options);
-                }
+                EncodeListItemValue(item, writer, depth + 1, options);
             }
         }
         else if (Normalizer.IsJsonObject(value))
