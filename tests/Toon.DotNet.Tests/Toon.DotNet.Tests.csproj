@@ -35,6 +35,7 @@
   <!-- Spec conformance harness: vendored fixtures + the known-failures ratchet are read at run time. -->
   <ItemGroup>
     <None Update="Fixtures\spec-4.4.0\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\legacy-output\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="SpecConformance\KnownFailures.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
