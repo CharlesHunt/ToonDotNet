@@ -10,6 +10,16 @@ namespace ToonFormat.Shared;
 internal static class StringUtils
 {
     /// <summary>
+    /// Ordinal test of the first character. The <c>StartsWith(string)</c> overload, which
+    /// <c>netstandard2.0</c> would need, is culture-sensitive: a combining mark after a
+    /// syntax character can hide it (spec §1.2).
+    /// </summary>
+    public static bool StartsWith(string value, char c) => value.Length > 0 && value[0] == c;
+
+    /// <summary>Ordinal test of the last character; see <see cref="StartsWith(string, char)"/>.</summary>
+    public static bool EndsWith(string value, char c) => value.Length > 0 && value[value.Length - 1] == c;
+
+    /// <summary>
     /// Trims a token extracted during decoding: a key token before a
     /// key-value colon or an entry key's colon (§7.4, §9.5), a value
     /// token after a key-value or array-header colon, or a token around
@@ -147,7 +157,7 @@ internal static class StringUtils
     /// table, only the "does this need quoting at all" decision differs
     /// between values and keys.
     /// </summary>
-    private static string QuoteAndEscape(string value)
+    internal static string QuoteAndEscape(string value)
     {
         var sb = new StringBuilder();
         sb.Append(Constants.DoubleQuote);

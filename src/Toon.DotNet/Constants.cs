@@ -130,6 +130,9 @@ public static class Constants
     /// Carriage return character.
     /// </summary>
     public const char CarriageReturn = '\r';
+
+    /// <summary>Byte-order mark, removed once from the very start of a document (spec §12).</summary>
+    internal const char ByteOrderMark = '\uFEFF';
     
     /// <summary>
     /// Tab character.

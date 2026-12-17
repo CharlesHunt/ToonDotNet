@@ -41,7 +41,7 @@ The compatibility notes in the spec are worth restating because they set the ris
 | 4.4 | 9 | 30 |
 | **Total** | **437** | **127** (107 decode, 20 encode) |
 
-The table and the "127 of 564" figures are the audit baseline of 2026-12-15. The 4.1.1.2 patch has since fixed four baseline (≤ 4.0) cases, `decode/objects#10`–`#13`, so the current figure is **441 pass, 123 fail** (103 decode, 20 encode; baseline 398 pass, 63 fail). The 4.1.1.3 patch then fixed `decode/arrays-nested#1`, `#2`, `#21` and `decode/arrays-tabular#23`: **445 pass, 119 fail** (99 decode, 20 encode).
+The table and the "127 of 564" figures are the audit baseline of 2026-12-15. The 4.1.1.2 patch has since fixed four baseline (≤ 4.0) cases, `decode/objects#10`–`#13`, so the current figure is **441 pass, 123 fail** (103 decode, 20 encode; baseline 398 pass, 63 fail). The 4.1.1.3 patch then fixed `decode/arrays-nested#1`, `#2`, `#21` and `decode/arrays-tabular#23`: **445 pass, 119 fail** (99 decode, 20 encode). Phase 1 (2026-12-17, not yet released) brings it to **462 pass, 102 fail** (83 decode, 19 encode).
 
 Fixture IDs below use `decode/<file>#<index>` and `encode/<file>#<index>` (index is the position in the file's `tests` array, per the fixture README's "key your runner on path and index, never name"). `d/` and `e/` abbreviate the two directories; files are abbreviated `an` arrays-nested, `ap` arrays-primitive, `at` arrays-tabular, `bl` blank-lines, `cm` comments, `dl` delimiters, `ie` indentation-errors, `nu` numbers, `ok` objects-keyed, `ob` objects, `pr` primitives, `rf` root-form, `ve` validation-errors, `ws` whitespace, `ao` arrays-objects.
 
@@ -57,9 +57,11 @@ Ordered by consequence, not by group:
 7. **Empty arrays use a form the spec has said MUST NOT be emitted since v4.1.0**: `items[0]:` instead of `items: []` (gap G1). In spec 3.1 through 4.0 `key: []` was only a SHOULD and `key[0]:` an allowed MAY, so this is a violation for the default `V4` output, not for `V3`.
 
 ## Gap list
-Status (2026-12-16): the A–H rows are open except where a row says otherwise. Fixed so far: part of B1 (4.1.1.2), J1 and J2 (4.1.1.1), and in 4.1.1.3 (published 2026-12-16) the parts of B3, D1 and D2 marked in their rows.
+Status (2026-12-16): the A–H rows are open except where a row says otherwise. Fixed so far: part of B1 (4.1.1.2), J1 and J2 (4.1.1.1), and in 4.1.1.3 (published 2026-12-16) the parts of B3, D1 and D2 marked in their rows. Phase 1 (2026-12-17) closed all of group A, F2, and the rest of D1; the "Current state" column of those rows records the state before it.
 
 ### A. Line preparation, whitespace, indentation — [ToonScanner.cs](src/Toon.DotNet/Decode/ToonScanner.cs)
+*All done in phase 1 (2026-12-17).*
+
 
 | ID | Spec | Requirement | Current state | Fixtures |
 |---|---|---|---|---|
@@ -116,7 +118,7 @@ Separately, an unquoted `[]` in a tabular row cell decodes as an empty array in 
 ### D. List-item (§10) model — decode and encode
 | ID | Spec | Requirement | Current state | Fixtures |
 |---|---|---|---|---|
-| D1 | §5.2, §10, §12 | *Partly fixed in 4.1.1.3: a bare `-` with nothing nested under it reads as an empty object. `-` followed by spaces is still to check.* A bare `-` (or `-` followed only by spaces) is an empty-object list item, with extra spaces after a hyphen tolerated before any item without joining a key | `- ` is required (`StartsWith("- ")`), so a bare `-` hits the misplaced-scalar error added in phase 4 of the [TOON_V4.md](TOON_V4.md) plan: `items[3]:\n  - first\n  - second\n  -` throws. Extra-space-after-hyphen already works (probe) | `d/an#1`, `d/ws#12` |
+| D1 | §5.2, §10, §12 | *Partly fixed in 4.1.1.3: a bare `-` with nothing nested under it reads as an empty object. `-` followed by spaces was fixed in phase 1 (A6).* A bare `-` (or `-` followed only by spaces) is an empty-object list item, with extra spaces after a hyphen tolerated before any item without joining a key | `- ` is required (`StartsWith("- ")`), so a bare `-` hits the misplaced-scalar error added in phase 4 of the [TOON_V4.md](TOON_V4.md) plan: `items[3]:\n  - first\n  - second\n  -` throws. Extra-space-after-hyphen already works (probe) | `d/an#1`, `d/ws#12` |
 | D2 | §10 | *Partly fixed in 4.1.1.3: a nested **object** first field is read at d+2. List-form arrays, and the encoder, are unchanged.* A first field carried on a hyphen line at depth d stands at depth d+1; a scope it opens (nested object, list-form array, tabular rows, keyed entries) has content at **d+2**; the next field at d+1 closes it | Only tabular rows follow the d+2 rule (special-cased at ToonDecoder.cs:496–503 and ToonEncoder.cs:520). A nested-object first field (`- properties:`) decodes wrong; a list-form array first field's items are read/written at d+1. Encoder hard-codes `depth + 1` (ToonEncoder.cs:528,541) | decode: `d/an#2`,`#6`,`#21` — encode: `e/ao#2`,`#4` |
 | D3 | §9.5, §10 | A keyed tabular header can be the first field of a list-item object, with entry rows at d+2 | Decoder returns `[{"x":"a: 1"},…]` (reads entry rows as list rows); encoder never emits it (nests instead) | `d/ok#11`; `e/ok#11` |
 | D4 | §6, §9.4 | An array of objects (or non-uniform array) as a list item uses list form `- [M]:` with items below; tabular form is unavailable in this position and a keyless fields-bearing header outside the root is an error | `EncodeListItemValue` emits `- [2]{x}:` + rows (ToonEncoder.cs:452–458) — output a 4.4 decoder must reject (B5) | `e/an#11` |
@@ -131,7 +133,7 @@ Separately, an unquoted `[]` in a tabular row cell decodes as an empty array in 
 | ID | Spec | Requirement | Current state | Fixtures |
 |---|---|---|---|---|
 | F1 | §7.2 | Quote **only** where required: leading/trailing SP or HTAB (not NBSP or other Unicode space); controls U+0000–U+001F only (not DEL or C1); `#` only when leading; numeric-like is ASCII digits only | `char.IsWhiteSpace`, `char.IsControl` (includes U+007F–U+009F), `#` anywhere, and the regex's `\d` (matches non-ASCII digits, e.g. `٤٢`) all over-quote | `e/ws#2`; `e/pr#13`; `e/ob#30` |
-| F2 | §7.2 | A **root** primitive string starting with U+FEFF is quoted; the same string as a field value is not | Never quoted (probe) | `e/pr#37` |
+| F2 | §7.2 | *Done in phase 1.* A **root** primitive string starting with U+FEFF is quoted; the same string as a field value is not | Never quoted (probe) | `e/pr#37` |
 | F3 | §3, §13.1 | A string (or key) containing an unpaired surrogate is an error — never emitted or substituted | `"x\uD800y"` and key `"k\uDC00"` encode without error (probe) | none (fixtures can't express it) |
 | F4 | §7.3, §9.1 | The empty string is a valid key and is quoted (`"": …`, `""[3]: …`); "no key" is distinct from "empty key" | `FormatHeader`/`FormatKeyedHeader` test `!string.IsNullOrEmpty(key)`, so the empty key vanishes and the line becomes a *root* header | `e/ap#2`,`#3`; `e/at#5` |
 | F5 | §2 | Fewest significant digits that round-trip; SHOULD use lowercase `e` with an explicit exponent sign | `1e-7` encodes as `1e-07` (SHOULD deviation). On `netstandard2.0` the code deliberately uses `G17`, which by construction is not the shortest form (it would render `0.1` as `0.10000000000000001`) — a MUST deviation on that target only. **Unverified:** the net10 runner can't exercise that branch; it needs a net48/netstandard2.0 check. Decode side also routes doubles through `G17` | probe |
@@ -146,7 +148,7 @@ Separately, an unquoted `[]` in a tabular row cell decodes as an empty array in 
 ### H. Byte input and output
 | ID | Spec | Requirement | Current state | Fixtures |
 |---|---|---|---|---|
-| H1 | §4, §14.2 | Ill-formed UTF-8 in byte input errors in **both** modes; never U+FFFD (4.2 allowed the substitution in non-strict; 4.4's §14.4 does not) | Strict throws; non-strict uses `Encoding.UTF8` and returns `{"a":"x\uFFFDy"}` (probe) — [ToonStream.cs:328](src/Toon.DotNet/ToonStream.cs) | none (bytes) |
+| H1 | §4, §14.2 | *Also (found in phase 1): the stream reader removes a byte-order mark before the scanner removes one, so bytes that start with two lose both; spec §12 removes one.* Ill-formed UTF-8 in byte input errors in **both** modes; never U+FFFD (4.2 allowed the substitution in non-strict; 4.4's §14.4 does not) | Strict throws; non-strict uses `Encoding.UTF8` and returns `{"a":"x\uFFFDy"}` (probe) — [ToonStream.cs:328](src/Toon.DotNet/ToonStream.cs) | none (bytes) |
 | H2 | §12 | Encoders MUST NOT emit a byte-order mark | `Toon.Encode(obj, Stream)` / `EncodeAsync` default to `Encoding.UTF8` and write `EF BB BF` (probe). `Save()` and `TextWriter` do not | none (bytes) |
 
 ### I. Versioning and documentation
@@ -190,7 +192,7 @@ All six were settled by taking the recommendation in each case. An interactive q
 ## Open issues needing an owner decision
 Found by a consistency review on 2026-12-16. None is decided here.
 
-- **O2 — the rest of what `ToonSpecVersion.V3` means.** Decisions 3 and 8 settle empty arrays, the header and list-item shapes, and `[#N]`. Still open: whether F1, F2, F4, F5 and G3 apply under `V3` (G3 must be settled before phase 3). Decision 3 calls the 4.2–4.4 quoting and number changes "corrections", which suggests they would; the reasoning of decision 8 would argue against any that an older reader cannot read (not yet probed). `V3` is documented as byte-for-byte v3.3.2 output (`Types.cs`), so that description needs updating either way.
+- **O2 — the rest of what `ToonSpecVersion.V3` means.** Decisions 3 and 8 settle empty arrays, the header and list-item shapes, and `[#N]`. Still open: whether F1, F4, F5 and G3 apply under `V3` (G3 must be settled before phase 3). F2 was applied to `V3` in phase 1, because the decoder removes a leading U+FEFF whichever version wrote it (confirmed by the owner 2026-12-17). Decision 3 calls the 4.2–4.4 quoting and number changes "corrections", which suggests they would; the reasoning of decision 8 would argue against any that an older reader cannot read (not yet probed). `V3` is documented as byte-for-byte v3.3.2 output (`Types.cs`), so that description needs updating either way.
 - **O3 — decision 5 (unconfirmed) has two problems.** It moves the version at the end of phase 6, "only when the acceptance criteria are met", but those include documentation agreement that phase 7 delivers. And it keeps CSV/Excel on their own version track, while all three packages have been released in lockstep (4.1.1.1, 4.1.1.2) and both depend on the core.
 
 ## Testing plan
@@ -203,7 +205,7 @@ Test-first, per the established workflow, but with the fixtures as the oracle:
 - **`V3` round trips (decision 8).** From step 2b, tests that read `V3` output with a tab or pipe table, and from phase 3 those with a list-array first field, must set `AcceptLegacyToonDotNetFormats = true`. Keep one test proving the default decoder rejects each.
 
 ## Recommended implementation order
-The library must be able to read its own default output after every step (decision 7): a step that makes the decoder reject a shape also changes the encoder that writes it, with the decoder change made first within the step. Fixture counts below are unique cases still failing and sum to 119 (127 at seeding). The labels in `KnownFailures.txt` keep the original phase numbers, so the ten encoder cases moved into phases 2 and 3 are still marked `P5` there (`e/ap#3` falls under both F4 and G1 and is counted once, in phase 5).
+The library must be able to read its own default output after every step (decision 7): a step that makes the decoder reject a shape also changes the encoder that writes it, with the decoder change made first within the step. Fixture counts below are unique cases still failing and sum to 102 after phase 1 (127 at seeding). The labels in `KnownFailures.txt` keep the original phase numbers, so the ten encoder cases moved into phases 2 and 3 are still marked `P5` there (`e/ap#3` falls under both F4 and G1 and is counted once, in phase 5).
 
 ### Phase 0 — Harness (no behavior change)
 1. ✅ **Done 2026-12-15 (branch `phase0/spec-4.4-fixtures`, since merged).** Fixtures vendored from `toon-format/spec` tag `v4.4.0` (commit `d09c3d3`, MIT licence and `VERSION` alongside); `tests/Toon.DotNet.Tests/SpecConformance/` holds the loader, ratchet and tests. `KnownFailures.txt` has 127 fixture entries (107 decode, 20 encode, each labelled with phase, gap group, section and name) plus 8 gap-test entries (7 after the J2 fix below). Results at the time: **1387 tests pass** = the original 809 + 564 fixture cases + 3 inventory checks + 7 gap tests + 4 culture guards, 0 failures, no library change. Verified, not assumed: with an empty list the harness failed exactly the same 127 ids as the independent throwaway runner; the per-phase counts derived from `map.txt` reproduce 15/57/32/3/20; and the ratchet was mutation-tested in both directions (an unlisted failure goes red; a listed case that passes goes red).
@@ -213,6 +215,8 @@ The library must be able to read its own default output after every step (decisi
 2. ✅ The uncommitted README/csproj edits were committed (PR #4). The six decisions are settled (see above); the `System.Text.Json` bump (decision 6) was published in 4.1.1.1.
 
 ### Phase 1 — Line preparation (A1–A7) → 15 fixtures
+✅ **Done 2026-12-17 (branch `phase1/line-preparation`).** 17 fixtures came off the list, 119 → 102: the 15, `decode/whitespace#12` (D1, fixed by the trailing-space strip) and `encode/primitives#37` (F2). **F2 moved up from phase 5:** once A1 removes a leading U+FEFF, a root string starting with one must be written quoted or the library misreads its own output (decision 7). The plan had not paired them. `netstandard2.0` had more culture-sensitive comparisons than the one A7 named; all are now ordinal, which also fixes a shipped `4.1.1.3` bug there (a quoted key starting with a combining mark came back with its quotes). Checked by comparing both builds with the released `4.1.1.3` on .NET 8 and .NET 10.
+
 Rewrite the scanner's prep to the §12 order (BOM → CR → trailing spaces → comments → blank), SP/HTAB-only whitespace, tabs-only line, non-strict T+⌊S/n⌋ depth, root-indent rejection, header-span-aware blank-line check, ordinal comparisons throughout.
 
 ### Phase 2 — Header grammar (B1–B6), with the B6, D4 and G2 encoder changes → 58 fixtures
@@ -225,14 +229,14 @@ Replace the `IndexOf` approach with a single quote-aware tokenizer implementing 
 | 2c | Reject a keyless fields-bearing header in a list item (B5) | List form there, in every mode (D4) | 3 | 3 (2 decode, 1 encode) |
 | 2d | Reject `[#N]` | Stop writing it in every mode; mark `EncodeOptions.LengthMarker` `[Obsolete]` (G2) | 2 | 4 |
 
-### Phase 3 — Scope-driven decoder (C1–C5, D1–D3, E1), with the D2, D3 and G3 encoder changes → 33 fixtures
+### Phase 3 — Scope-driven decoder (C1–C5, D1–D3, E1), with the D2, D3 and G3 encoder changes → 32 fixtures
 Delivered one path at a time (decision 1): lists, then tabular, then keyed tabular, then list-item objects, each step green before the next. Restructure around "a scope ends at depth ≤ header depth or the first non-member line" with the five §14.4 recoveries as explicit, individually-tested code paths (nothing else may recover). Includes the §10 d+2 model for every first-field scope, bare-`-` empty items, the §9.3 row disambiguation, duplicate-key checks in list-item objects, and `[]` as a string in cells/inline. Under `AcceptLegacyToonDotNetFormats = true`, also accept legacy shapes 4 and 5 of decision 2 (first-field list-array items and tabular rows at d+1), subject to the ambiguity risk recorded there. In the list-item-object step the `V4` encoder moves list-array items to d+2 with the delimiter declared (D2, G3; `V3` stays at d+1, decision 8) and writes a keyed header on the hyphen line (D3), 4 of the 33 fixtures. G3 is here because it concerns the same two headers, and `e/dl#6` passes only once they have both the depth and the delimiter.
 
 ### Phase 4 — Number tokens (E2) → 3 fixtures + probes
 A hand-written JSON-grammar scanner replacing `TryParse`; documented out-of-range policy (decision 4); no `JsonReaderException` can escape the decoder.
 
-### Phase 5 — Encoder, remaining (F1–F5, G1) → 10 fixtures
-Exact §7.2 quoting; root-only BOM quote; surrogate error; distinguish null from `""` keys; `key: []`/`[]`/`- [0]:` (under `V4`; `V3` keeps `key[0]:`/`[0]:`, decision 3); shortest-digits formatting on every TFM.
+### Phase 5 — Encoder, remaining (F1, F3–F5, G1) → 9 fixtures
+Exact §7.2 quoting; surrogate error; distinguish null from `""` keys; `key: []`/`[]`/`- [0]:` (under `V4`; `V3` keeps `key[0]:`/`[0]:`, decision 3); shortest-digits formatting on every TFM.
 
 ### Phase 6 — I/O and API (H1, H2, I1)
 Throwing UTF-8 decode in both modes; BOM-less default for `Encode(Stream)`/`EncodeAsync` (`new UTF8Encoding(false)` — a visible change for callers who relied on the preamble); `Constants.SpecVersion` → `"4.4"`; package version → `4.4.0`.
@@ -243,11 +247,12 @@ Re-verify CSV/Excel round-trips against the new output; update README, CHANGELOG
 ## Breaking changes (planned for 4.4.0)
 Everything below is **planned, not shipped**. The library follows the spec version, so these arrive in a minor version number (`4.4.0`): do not rely on semantic versioning to signal them. This section is the source for the CHANGELOG "Breaking" list (phase 7). Add to it whenever a change is found.
 
-Gaps A5, A7 and D1 are not listed because they only make the decoder accept more. "Way back" means how a caller keeps the old behavior. `Legacy option` = `DecodeOptions.AcceptLegacyToonDotNetFormats = true` (decision 2; not yet built). "None" = re-encode or correct the data, or stay on `4.1.1.3`.
+Gaps A5 and D1 are not listed because they only make the decoder accept more. "Way back" means how a caller keeps the old behavior. `Legacy option` = `DecodeOptions.AcceptLegacyToonDotNetFormats = true` (decision 2; not yet built). "None" = re-encode or correct the data, or stay on `4.1.1.3`.
 
 ### 1. Input that decodes today and will be rejected
 | Gap | What becomes an error | Modes | Way back |
 |---|---|---|---|
+| A2 | A line holding only NBSP or other non-SP/HTAB white space (was skipped as blank), except as a root primitive | both | None |
 | A3 | A first line that is indented | both | None |
 | A4 | A tabs-only line | strict | None |
 | B1 | A line with `[` before its first colon that is not a valid header (`a[1:`, `a[2:]{x}`) | both | None |
@@ -268,8 +273,9 @@ These are the ones a caller is least likely to notice.
 
 | Gap | Today → planned | Way back |
 |---|---|---|
-| A1 | A leading U+FEFF is part of the first key on the string path → removed | None |
-| A2 | NBSP and other Unicode spaces are trimmed or treated as blank → content | Partly, by `LegacyCompatibility`'s existing trimming |
+| A1 | A leading U+FEFF is part of the first key on the string path → removed. This includes a root string starting with one that `4.1.1.3` or earlier wrote unquoted | None |
+| A2 | NBSP and other Unicode spaces are trimmed or treated as blank → content. A tab after `key:` or after an array header's colon is a value, not nothing (non-strict mode then drops the lines under it until C3) | Partly, by `LegacyCompatibility`'s existing trimming |
+| A7 | `netstandard2.0` only: a quoted key starting with a combining mark kept its quotes → unquoted correctly | None (the old result was wrong) |
 | A4 | Non-strict ignores tabs when computing depth → tabs count | None |
 | A6 | `-` followed only by spaces is an item `""` → an empty object | None |
 | C1 | `Strict = false` stops at the declared count and drops the rest **and the fields after it** → everything is kept (decision 1, accepted) | None |
@@ -289,7 +295,7 @@ Affects anyone who compares, hashes or snapshot-tests output, or feeds it to an 
 | D2, D3, G3 | List-item first-field arrays and keyed tables: depth d+2, header on the hyphen line, delimiter declared | `V3` keeps list arrays at d+1 (decision 8); otherwise none |
 | D4 | A keyless array of objects in a list item: tabular → list form | None (`V3` changes too, decision 8) |
 | F1 | Fewer strings are quoted | None |
-| F2 | A root string starting with U+FEFF is quoted | None |
+| F2 | A root string starting with U+FEFF is quoted, under `V3` too (phase 1) | None |
 | F4 | An empty-string key is written as `""` instead of being dropped | None (the old output lost data) |
 | F5 | Number text changes (exponent form; shortest digits on `netstandard2.0`) | None |
 | H2 | `Encode(Stream)` / `EncodeAsync` no longer write a byte-order mark by default | Pass `Encoding.UTF8` as the `encoding` argument (only the default is planned to change) |

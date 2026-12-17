@@ -18,6 +18,18 @@ internal static class ToonEncoder
     {
         if (Normalizer.IsJsonPrimitive(value))
         {
+            // Spec §7.2: a root string starting with U+FEFF is quoted, or a decoder would
+            // remove that character as a byte-order mark (§12). Under V3 too: this library's
+            // decoder removes it whichever version wrote the text.
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                string text = value.GetString()!;
+                if (StringUtils.StartsWith(text, Constants.ByteOrderMark))
+                {
+                    return StringUtils.QuoteAndEscape(text);
+                }
+            }
+
             return Primitives.EncodePrimitive(value, options.Delimiter, options.SpecVersion);
         }
 

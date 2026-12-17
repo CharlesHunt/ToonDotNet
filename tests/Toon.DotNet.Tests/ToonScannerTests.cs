@@ -385,7 +385,7 @@ hobbies[3]:
     }
 
     [Fact]
-    public void ToParsedLines_TrailingSpaces_PreservedInRaw()
+    public void ToParsedLines_TrailingSpaces_StrippedFromContentKeptInRaw()
     {
         // Arrange
         var input = "value   ";
@@ -394,8 +394,9 @@ hobbies[3]:
         var result = ToonScanner.ToParsedLines(input, 2, false);
 
         // Assert
+        // Spec §12 strips trailing spaces before a line is classified.
         Assert.Equal("value   ", result.Lines[0].Raw);
-        Assert.Equal("value   ", result.Lines[0].Content);
+        Assert.Equal("value", result.Lines[0].Content);
     }
 
     [Fact]

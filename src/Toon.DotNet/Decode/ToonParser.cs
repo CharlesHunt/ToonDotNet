@@ -19,17 +19,16 @@ internal static class ToonParser
     /// <returns>Parsed header information and inline values, or null if not a valid header.</returns>
     public static ArrayHeaderParseResult? ParseArrayHeaderLine(string content, char defaultDelimiter, bool strict = true, bool legacyCompatibility = false)
     {
+        // All white space, not only U+0020: this copy is used just to spot a quoted name, so
+        // that a '[' inside the quotes is never taken for a header. The name itself is cut
+        // from content, where a no-break space or tab ahead of the quote stays part of it.
         string trimmed = content.TrimStart();
 
         // Find the bracket segment, accounting for quoted keys that may contain brackets
         int bracketStart = -1;
 
         // For quoted keys, find bracket after closing quote (not inside the quoted string)
-#if NETSTANDARD2_0
-        if (trimmed.StartsWith(Constants.DoubleQuote.ToString()))
-#else
-        if (trimmed.StartsWith(Constants.DoubleQuote))
-#endif
+        if (StringUtils.StartsWith(trimmed, Constants.DoubleQuote))
         {
             int closingQuoteIndex = StringUtils.FindClosingQuote(trimmed, 0);
             if (closingQuoteIndex == -1)
@@ -37,11 +36,10 @@ internal static class ToonParser
 
 #if NETSTANDARD2_0
             string afterQuote = trimmed.Substring(closingQuoteIndex + 1);
-            if (!afterQuote.StartsWith(Constants.OpenBracket.ToString()))
 #else
             string afterQuote = trimmed[(closingQuoteIndex + 1)..];
-            if (!afterQuote.StartsWith(Constants.OpenBracket))
 #endif
+            if (!StringUtils.StartsWith(afterQuote, Constants.OpenBracket))
                 return null;
 
             // Calculate position in original content and find bracket after the quoted key
@@ -101,11 +99,10 @@ internal static class ToonParser
         {
 #if NETSTANDARD2_0
             string rawKey = StringUtils.TrimToken(content.Substring(0, bracketStart), legacyCompatibility);
-            key = rawKey.StartsWith(Constants.DoubleQuote.ToString()) ? ParseStringLiteral(rawKey, legacyCompatibility) : rawKey;
 #else
             string rawKey = StringUtils.TrimToken(content[..bracketStart], legacyCompatibility);
-            key = rawKey.StartsWith(Constants.DoubleQuote) ? ParseStringLiteral(rawKey, legacyCompatibility) : rawKey;
 #endif
+            key = StringUtils.StartsWith(rawKey, Constants.DoubleQuote) ? ParseStringLiteral(rawKey, legacyCompatibility) : rawKey;
         }
 
 #if NETSTANDARD2_0
@@ -184,7 +181,7 @@ internal static class ToonParser
         };
 
         JsonElement[]? inlineValues = null;
-        if (!string.IsNullOrWhiteSpace(afterColon))
+        if (afterColon.Length > 0)
         {
             var valueStrings = ParseDelimitedValues(afterColon, parsedBracket.Delimiter, legacyCompatibility);
             inlineValues = MapRowValuesToPrimitives(valueStrings);
@@ -224,11 +221,7 @@ internal static class ToonParser
         string content = seg;
 
         // Check for length marker
-#if NETSTANDARD2_0
-        if (content.StartsWith(Constants.Hash.ToString()))
-#else
-        if (content.StartsWith(Constants.Hash))
-#endif
+        if (StringUtils.StartsWith(content, Constants.Hash))
         {
             hasLengthMarker = true;
             // Remove leading length marker char
@@ -241,11 +234,7 @@ internal static class ToonParser
 
         // Check for delimiter suffix
         char delimiter = defaultDelimiter;
-#if NETSTANDARD2_0
-        if (content.EndsWith(Constants.Tab.ToString()))
-#else
-        if (content.EndsWith(Constants.Tab))
-#endif
+        if (StringUtils.EndsWith(content, Constants.Tab))
         {
             delimiter = Constants.Delimiters.Tab;
 #if NETSTANDARD2_0
@@ -254,11 +243,7 @@ internal static class ToonParser
             content = content[..^1];
 #endif
         }
-#if NETSTANDARD2_0
-        else if (content.EndsWith(Constants.Pipe.ToString()))
-#else
-        else if (content.EndsWith(Constants.Pipe))
-#endif
+        else if (StringUtils.EndsWith(content, Constants.Pipe))
         {
             delimiter = Constants.Delimiters.Pipe;
 #if NETSTANDARD2_0
@@ -284,11 +269,7 @@ internal static class ToonParser
         // array header's bracket content is digits (+ optional marker/
         // delimiter) only.
         bool isKeyedTabular = false;
-#if NETSTANDARD2_0
-        if (content.EndsWith(Constants.Colon.ToString()))
-#else
-        if (content.EndsWith(Constants.Colon))
-#endif
+        if (StringUtils.EndsWith(content, Constants.Colon))
         {
             isKeyedTabular = true;
 #if NETSTANDARD2_0
@@ -556,11 +537,7 @@ internal static class ToonParser
     {
         string trimmed = StringUtils.TrimToken(token, legacyCompatibility);
 
-#if NETSTANDARD2_0
-        if (trimmed.StartsWith(Constants.DoubleQuote.ToString()))
-#else
-        if (trimmed.StartsWith(Constants.DoubleQuote))
-#endif
+        if (StringUtils.StartsWith(trimmed, Constants.DoubleQuote))
         {
             // Find the closing quote, accounting for escaped quotes
             int closingQuoteIndex = StringUtils.FindClosingQuote(trimmed, 0);
@@ -677,15 +654,13 @@ internal static class ToonParser
     }
 
     /// <summary>
-    /// Checks if content represents an array header after a hyphen.
+    /// Checks if content represents an array header after a hyphen. Only spaces are skipped
+    /// before the bracket (broader white space under <paramref name="legacyCompatibility"/>).
     /// </summary>
-    public static bool IsArrayHeaderAfterHyphen(string content)
+    public static bool IsArrayHeaderAfterHyphen(string content, bool legacyCompatibility = false)
     {
-#if NETSTANDARD2_0
-        return content.Trim().StartsWith(Constants.OpenBracket.ToString()) && FindUnquotedChar(content, Constants.Colon) != -1;
-#else
-        return content.Trim().StartsWith(Constants.OpenBracket) && FindUnquotedChar(content, Constants.Colon) != -1;
-#endif
+        string trimmed = StringUtils.TrimToken(content, legacyCompatibility);
+        return StringUtils.StartsWith(trimmed, Constants.OpenBracket) && FindUnquotedChar(content, Constants.Colon) != -1;
     }
 
     /// <summary>
