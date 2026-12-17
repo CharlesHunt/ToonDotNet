@@ -657,18 +657,15 @@ public class ToonV3ComplianceTests
         Assert.Equal("Charlie", users[2].GetProperty("name").GetString());
     }
 
-    // Finding 20 (fix-order item 12): non-strict mode MAY fall through to
-    // key-value parsing instead of erroring on a malformed bracket segment
-    // (spec §14.2) — spec-legal either way, but the more lenient option was
-    // never implemented; the parser threw unconditionally.
+    // Finding 20 (fix-order item 12) let non-strict mode read a malformed bracket
+    // segment as a key. Spec 4.4 §5.2 removed that allowance: a line shaped like a
+    // header must be a valid one.
     [Fact]
-    public void Decode_MalformedArrayHeader_NonStrictMode_FallsThroughToKeyValueParsing()
+    public void Decode_MalformedArrayHeader_NonStrictMode_Throws()
     {
         var options = new DecodeOptions { Strict = false };
 
-        var result = Toon.Decode("items[abc]: value", options);
-
-        Assert.Equal("value", result.GetProperty("items[abc]").GetString());
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode("items[abc]: value", options));
     }
 
     // Strict mode must still error — regression guard alongside the
