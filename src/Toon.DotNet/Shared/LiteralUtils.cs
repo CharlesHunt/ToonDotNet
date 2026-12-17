@@ -27,11 +27,7 @@ internal static class LiteralUtils
         string trimmed = StringUtils.TrimToken(token, legacyCompatibility);
 
         // Handle quoted strings - but validate they are properly quoted
-#if NETSTANDARD2_0
-        if (trimmed.StartsWith(Constants.DoubleQuote.ToString()))
-#else
-        if (trimmed.StartsWith(Constants.DoubleQuote))
-#endif
+        if (StringUtils.StartsWith(trimmed, Constants.DoubleQuote))
         {
             // Validate the string is properly terminated
             int closingQuote = StringUtils.FindClosingQuote(trimmed, 0);

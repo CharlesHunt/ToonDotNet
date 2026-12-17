@@ -24,6 +24,14 @@ internal static class ToonDecoder
             return JsonDocument.Parse("{}").RootElement;
         }
 
+        // Spec §5, §8: no scope encloses the first line, so it cannot be indented. No
+        // non-strict recovery applies to the root.
+        if (scanResult.Lines[0].Depth > 0)
+        {
+            throw new InvalidOperationException(
+                $"Line {scanResult.Lines[0].LineNumber}: the first line of a document cannot be indented");
+        }
+
         var cursor = new LineCursor(scanResult.Lines, scanResult.BlankLines);
         var result = DecodeValueFromLines(cursor, options);
 
@@ -66,7 +74,7 @@ internal static class ToonDecoder
         // Check for root array (or root keyed-tabular object, spec §9.5,
         // which reuses the same "[...]{...}:" header shape but decodes
         // to an object rather than an array).
-        if (ToonParser.IsArrayHeaderAfterHyphen(first.Content))
+        if (ToonParser.IsArrayHeaderAfterHyphen(first.Content, options.LegacyCompatibility))
         {
             var headerInfo = ToonParser.ParseArrayHeaderLine(first.Content, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility);
             if (headerInfo != null)
@@ -97,11 +105,7 @@ internal static class ToonDecoder
         string content = line.Content;
         
         // Look for unquoted colon or quoted key followed by colon
-#if NETSTANDARD2_0
-        if (content.StartsWith(Constants.DoubleQuote.ToString()))
-#else
-        if (content.StartsWith(Constants.DoubleQuote))
-#endif
+        if (StringUtils.StartsWith(content, Constants.DoubleQuote))
         {
             // Quoted key - find the closing quote
             int closingQuoteIndex = StringUtils.FindClosingQuote(content, 0);
@@ -205,7 +209,8 @@ internal static class ToonDecoder
         JsonElement parsedValue;
         int followDepth = baseDepth;
 
-        if (string.IsNullOrWhiteSpace(valueContent))
+        // Empty only: a value made of other white space (NBSP, a tab) is content.
+        if (valueContent.Length == 0)
         {
             // Value on next line(s) or empty.
             // Spec §10: a first field on a "- " line stands one level below the hyphen,
@@ -239,8 +244,6 @@ internal static class ToonDecoder
     /// </summary>
     private static JsonElement DecodeArrayFromHeader(ArrayHeaderInfo header, JsonElement[]? inlineValues, LineCursor cursor, int baseDepth, DecodeOptions options)
     {
-        int startLine = cursor.Current()?.LineNumber ?? 1;
-
         // Handle inline values
         if (inlineValues != null)
         {
@@ -258,19 +261,21 @@ internal static class ToonDecoder
             return JsonDocument.Parse("[]").RootElement;
         }
 
+        // Spec §12: the span that may hold no blank line starts at the first item or
+        // row, not at the header.
+        int? firstLine = cursor.Peek()?.LineNumber;
+
         // Handle tabular arrays (with fields)
         JsonElement result = header.Fields != null
             ? DecodeTabularArray(header, cursor, baseDepth, options)
             : DecodeListArray(header, cursor, baseDepth, options);
 
-        if (options.Strict)
+        if (options.Strict && firstLine != null)
         {
-            // Spec §12: a blank line ANYWHERE inside the array's row/item
-            // range is a strict-mode error, not just between the header
-            // and the first row — validate over the full span now
-            // consumed rather than just that initial gap.
+            // Spec §12: a blank line anywhere from the first item or row to the last
+            // line consumed for this scope is a strict-mode error.
             int endLine = cursor.Current()?.LineNumber ?? int.MaxValue;
-            ValidationUtils.ValidateNoBlankLinesInRange(cursor.BlankLines.ToList(), startLine, endLine);
+            ValidationUtils.ValidateNoBlankLinesInRange(cursor.BlankLines.ToList(), firstLine.Value, endLine);
         }
 
         return result;
@@ -286,12 +291,12 @@ internal static class ToonDecoder
     /// </summary>
     private static JsonElement DecodeKeyedTabularObject(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options)
     {
-        int startLine = cursor.Current()?.LineNumber ?? 1;
-
         if (header.Length == 0)
         {
             return JsonDocument.Parse("{}").RootElement;
         }
+
+        int? firstLine = cursor.Peek()?.LineNumber;
 
         var entries = new Dictionary<string, JsonElement>();
         int expectedDepth = baseDepth + 1;
@@ -349,8 +354,11 @@ internal static class ToonDecoder
             // equals the declared entry count N.
             ValidationUtils.AssertExpectedCount(header.Length, entries.Count, "keyed tabular entries");
 
-            int endLine = cursor.Current()?.LineNumber ?? int.MaxValue;
-            ValidationUtils.ValidateNoBlankLinesInRange(cursor.BlankLines.ToList(), startLine, endLine);
+            if (firstLine != null)
+            {
+                int endLine = cursor.Current()?.LineNumber ?? int.MaxValue;
+                ValidationUtils.ValidateNoBlankLinesInRange(cursor.BlankLines.ToList(), firstLine.Value, endLine);
+            }
         }
 
         return JsonDocument.Parse(JsonSerializer.Serialize(entries)).RootElement;
@@ -480,7 +488,9 @@ internal static class ToonDecoder
             }
 
             // Check if line starts with list marker
-            if (line.Content.StartsWith(Constants.ListItemPrefix))
+            // Ordinal: the culture-sensitive overload misses "- " when a combining mark
+            // follows it.
+            if (line.Content.StartsWith(Constants.ListItemPrefix, StringComparison.Ordinal))
             {
                 cursor.Advance();
 #if NETSTANDARD2_0
@@ -490,7 +500,7 @@ internal static class ToonDecoder
 #endif
                 
                 // Check for nested object or array
-                if (ToonParser.IsArrayHeaderAfterHyphen(itemContent))
+                if (ToonParser.IsArrayHeaderAfterHyphen(itemContent, options.LegacyCompatibility))
                 {
                     // Spec §6: absence of a delimiter suffix means comma,
                     // never inherited from the parent array's delimiter.

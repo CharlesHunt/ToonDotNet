@@ -142,12 +142,22 @@ internal static class ToonScanner
     /// <returns>Scan result with parsed lines and blank line information.</returns>
     public static ScanResult ToParsedLines(string source, int indentSize, bool strict)
     {
-        if (string.IsNullOrWhiteSpace(source) && !source.Contains("\n"))
+        // Spec §12 fixes the order of line preparation: byte-order mark, line split and
+        // CR, trailing spaces, comment lines, blank lines. Whitespace here means SP and
+        // HTAB only (§1.2), never the host's wider definition.
+
+        // Exactly one U+FEFF at the very start is a byte-order mark; anywhere else it is content.
+        if (source.Length > 0 && source[0] == Constants.ByteOrderMark)
         {
-            return new ScanResult 
-            { 
-                Lines = Array.Empty<ParsedLine>(), 
-                BlankLines = Array.Empty<BlankLineInfo>() 
+            source = source.Substring(1);
+        }
+
+        if (source.Length == 0)
+        {
+            return new ScanResult
+            {
+                Lines = Array.Empty<ParsedLine>(),
+                BlankLines = Array.Empty<BlankLineInfo>()
             };
         }
 
@@ -159,10 +169,7 @@ internal static class ToonScanner
         {
             string raw = lines[i];
 
-            // Spec §1.2: normalize CRLF line endings deliberately at the
-            // scanner boundary, rather than relying on scattered
-            // downstream .Trim() calls to incidentally strip a trailing
-            // \r left over from splitting only on \n.
+            // A single CR before the LF belongs to the line ending; any other CR is content.
             if (raw.Length > 0 && raw[raw.Length - 1] == Constants.CarriageReturn)
             {
 #if NETSTANDARD2_0
@@ -172,36 +179,45 @@ internal static class ToonScanner
 #endif
             }
 
+            // Trailing spaces go first, so "-   " is the bare empty-object marker. Tabs
+            // stay: a trailing tab can be a delimiter.
+            string line = raw.TrimEnd(Constants.Space);
             int lineNumber = i + 1;
+
+            // Indentation is the leading run of spaces and tabs (measured before the strip,
+            // so a blank line still reports how far it was indented).
             int indent = 0;
-            
-            while (indent < raw.Length && raw[indent] == Constants.Space)
+            int tabs = 0;
+            while (indent < raw.Length && (raw[indent] == Constants.Space || raw[indent] == Constants.Tab))
             {
+                if (raw[indent] == Constants.Tab)
+                {
+                    tabs++;
+                }
                 indent++;
             }
 
 #if NETSTANDARD2_0
-            string content = raw.Substring(indent);
+            string content = indent < line.Length ? line.Substring(indent) : string.Empty;
 #else
-            string content = raw[indent..];
+            string content = indent < line.Length ? line[indent..] : string.Empty;
 #endif
 
-            // Spec §5.1: a comment line is a line whose first character
-            // after zero or more leading spaces is '#' (tabs cannot
-            // precede it, which the space-only indent scan above already
-            // guarantees). Decoders MUST remove comment lines in a
-            // lexical pre-pass, in strict and non-strict mode alike, so
-            // they are dropped here entirely rather than tracked as
-            // parsed or blank lines.
-            if (content.Length > 0 && content[0] == Constants.Hash)
+            // Spec §5.1: only spaces may precede the '#' of a comment line. Comments are
+            // dropped entirely rather than tracked as parsed or blank lines.
+            if (tabs == 0 && content.Length > 0 && content[0] == Constants.Hash)
             {
                 continue;
             }
 
-            // Track blank lines
-            if (string.IsNullOrWhiteSpace(content))
+            // Every tab is one level, plus one for each full indentSize of spaces. Only
+            // non-strict mode can see a tab here (spec §14.4); strict rejects it below.
+            int depth = tabs + ComputeDepthFromIndent(indent - tabs, indentSize);
+
+            // A line left empty is blank. A line holding tabs is not, unless the mode
+            // is non-strict (spec §14.4).
+            if (line.Length == 0 || (!strict && content.Length == 0))
             {
-                int depth = ComputeDepthFromIndent(indent, indentSize);
                 blankLines.Add(new BlankLineInfo
                 {
                     LineNumber = lineNumber,
@@ -211,31 +227,13 @@ internal static class ToonScanner
                 continue;
             }
 
-            int lineDepth = ComputeDepthFromIndent(indent, indentSize);
-
-            // Strict mode validation
             if (strict)
             {
-                // Find the full leading whitespace region (spaces and tabs)
-                int wsEnd = 0;
-                while (wsEnd < raw.Length && (raw[wsEnd] == Constants.Space || raw[wsEnd] == Constants.Tab))
-                {
-                    wsEnd++;
-                }
-
-                // Check for tabs in leading whitespace (before actual content)
-                if (
-#if NETSTANDARD2_0
-                    raw.Substring(0, wsEnd).Contains(Constants.Tab)
-#else
-                    raw[..wsEnd].Contains(Constants.Tab)
-#endif
-                )
+                if (tabs > 0)
                 {
                     throw new InvalidOperationException($"Line {lineNumber}: Tabs are not allowed in indentation. Use spaces only.");
                 }
 
-                // Check for mixed indentation patterns
                 if (indent % indentSize != 0)
                 {
                     throw new InvalidOperationException($"Line {lineNumber}: Invalid indentation. Expected multiple of {indentSize} spaces, got {indent}.");
@@ -245,7 +243,7 @@ internal static class ToonScanner
             parsed.Add(new ParsedLine
             {
                 Raw = raw,
-                Depth = lineDepth,
+                Depth = depth,
                 Indent = indent,
                 Content = content,
                 LineNumber = lineNumber
