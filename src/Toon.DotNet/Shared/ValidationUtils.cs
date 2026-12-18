@@ -39,20 +39,6 @@ internal static class ValidationUtils
     }
 
     /// <summary>
-    /// Validates that there are no extra list items beyond what was declared.
-    /// </summary>
-    /// <param name="declaredCount">The declared number of items.</param>
-    /// <param name="actualCount">The actual number of items found.</param>
-    /// <exception cref="InvalidOperationException">Thrown when there are too many items.</exception>
-    public static void ValidateNoExtraListItems(int declaredCount, int actualCount)
-    {
-        if (actualCount > declaredCount)
-        {
-            throw new InvalidOperationException($"Array declared {declaredCount} items but found {actualCount}");
-        }
-    }
-
-    /// <summary>
     /// Validates that there are no extra tabular rows beyond what was declared.
     /// </summary>
     /// <param name="declaredCount">The declared number of rows.</param>

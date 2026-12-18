@@ -35,21 +35,11 @@ internal static class ToonDecoder
         var cursor = new LineCursor(scanResult.Lines, scanResult.BlankLines);
         var result = DecodeValueFromLines(cursor, options);
 
-        // Spec §12/§5 (v4.0.0): indentation depth jumps, over-indented
-        // lines (deeper than the enclosing scope's content depth when
-        // the preceding line didn't open a scope), and trailing content
-        // after a completed root form are all strict-mode errors that
-        // "MUST NOT be silently discarded." Rather than hand-detecting
-        // each case at every recursive decode step, one general check
-        // here catches all three: whenever any nested decode step hits a
-        // line at an unexpected depth, it simply stops and returns
-        // without consuming further — so any such inconsistency
-        // anywhere in the document leaves lines behind in the cursor.
-        // Legitimate multi-level jumps the grammar already understands
-        // (e.g. a tabular array as the first field of a list-item
-        // object, spec §10) are fully consumed by the code that knows to
-        // read them, so they never trip this check.
-        if (options.Strict && !cursor.AtEnd)
+        // Spec §5, §8, §14.2: every decode step stops at the first line that is not part of
+        // its scope. A line that no enclosing scope takes either belongs to nothing (an
+        // over-indented line, a depth jump, or content after a completed root), which is an
+        // error in both modes rather than something to drop.
+        if (!cursor.AtEnd)
         {
             var unexpected = cursor.Peek()!;
             throw new InvalidOperationException(
@@ -233,8 +223,8 @@ internal static class ToonDecoder
             return JsonDocument.Parse(JsonSerializer.Serialize(inlineValues)).RootElement;
         }
 
-        // Handle empty arrays
-        if (header.Length == 0)
+        // An empty table has no rows to read. A list is read whatever its count says.
+        if (header.Length == 0 && header.Fields != null)
         {
             return JsonDocument.Parse("[]").RootElement;
         }
@@ -434,140 +424,139 @@ internal static class ToonDecoder
     }
 
     /// <summary>
-    /// Decodes a list array.
+    /// Decodes a list-form array (spec §9.4). A list is a scope, not a count: it ends at a
+    /// shallower line, at the first line at item depth that is not a list item, or at the
+    /// end of input. The declared length is only checked, and only in strict mode (§14.4).
     /// </summary>
     private static JsonElement DecodeListArray(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options)
     {
         var items = new List<JsonElement>();
-        int expectedDepth = baseDepth + 1;
+        int itemDepth = baseDepth + 1;
 
-        for (int i = 0; i < header.Length; i++)
+        for (var line = cursor.PeekAtDepth(itemDepth); line != null; line = cursor.PeekAtDepth(itemDepth))
         {
-            var line = cursor.PeekAtDepth(expectedDepth);
-            if (line == null)
-            {
-                if (options.Strict)
-                {
-                    ValidationUtils.AssertExpectedCount(header.Length, i, "list items");
-                }
-                break;
-            }
-
             // A bare "-" is an empty-object item (spec §10); it is how this library's
-            // encoder writes one, so it has no "- " prefix to match. With lines nested
-            // under it, it is not an empty object: leave that to the error below rather
-            // than silently dropping those lines.
-            if (line.Content.Length == 1 && line.Content[0] == Constants.ListItemMarker
-                && !(cursor.PeekNext()?.Depth > line.Depth))
+            // encoder writes one, so it has no "- " prefix to match.
+            if (line.Content.Length == 1 && line.Content[0] == Constants.ListItemMarker)
             {
                 cursor.Advance();
                 items.Add(JsonDocument.Parse("{}").RootElement);
-                continue;
             }
-
-            // Check if line starts with list marker
             // Ordinal: the culture-sensitive overload misses "- " when a combining mark
             // follows it.
-            if (line.Content.StartsWith(Constants.ListItemPrefix, StringComparison.Ordinal))
+            else if (line.Content.StartsWith(Constants.ListItemPrefix, StringComparison.Ordinal))
             {
                 cursor.Advance();
-#if NETSTANDARD2_0
-                string itemContent = line.Content.Substring(Constants.ListItemPrefix.Length);
-#else
-                string itemContent = line.Content[Constants.ListItemPrefix.Length..];
-#endif
-                
-                // Check for nested object or array
-                if (ToonParser.IsArrayHeaderAfterHyphen(itemContent, options.LegacyCompatibility))
-                {
-                    // Spec §6: absence of a delimiter suffix means comma,
-                    // never inherited from the parent array's delimiter.
-                    var nestedHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
-                    if (nestedHeader != null)
-                    {
-                        // Spec §6: a keyless header may carry a field list only at the
-                        // document root. This library used to write the tabular (not the
-                        // keyed) form here, so that one is readable on request.
-                        if (nestedHeader.Header.Fields != null &&
-                            (nestedHeader.Header.IsKeyedTabular || !options.AcceptLegacyToonDotNetFormats))
-                        {
-                            throw new InvalidOperationException(
-                                $"Line {line.LineNumber}: a header without a key may have a field list only at the root of a document: {itemContent}");
-                        }
-
-                        var nestedArray = DecodeArrayFromHeader(nestedHeader.Header, nestedHeader.InlineValues, cursor, expectedDepth, options);
-                        items.Add(nestedArray);
-                        continue;
-                    }
-                }
-                
-                if (ToonParser.IsObjectFirstFieldAfterHyphen(itemContent))
-                {
-                    // Object starting on this line. A tabular array as the
-                    // first field is special-cased per spec §10: its rows
-                    // sit at hyphenDepth+2, not hyphenDepth+1, so they don't
-                    // collide with this object's remaining fields (read
-                    // below at expectedDepth+1).
-                    var firstFieldHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
-                    string key;
-                    JsonElement value;
-
-                    if (firstFieldHeader != null && firstFieldHeader.Header.Key != null && firstFieldHeader.Header.Fields != null)
-                    {
-                        key = firstFieldHeader.Header.Key;
-                        value = DecodeArrayFromHeader(firstFieldHeader.Header, firstFieldHeader.InlineValues, cursor, expectedDepth + 1, options);
-                    }
-                    else
-                    {
-                        var result = DecodeKeyValue(itemContent, cursor, expectedDepth, options, isListItemFirstField: true);
-                        key = result.Key;
-                        value = result.Value;
-                    }
-
-                    var objDict = new Dictionary<string, JsonElement> { [key] = value };
-
-                    // Check for more properties at the same depth
-                    while (cursor.HasMoreAtDepth(expectedDepth + 1))
-                    {
-                        var nextLine = cursor.PeekAtDepth(expectedDepth + 1);
-                        if (nextLine == null) break;
-                        
-                        var (nextKey, nextValue) = DecodeKeyValuePair(nextLine, cursor, expectedDepth + 1, options);
-                        objDict[nextKey] = nextValue;
-                    }
-                    
-                    items.Add(JsonDocument.Parse(JsonSerializer.Serialize(objDict)).RootElement);
-                }
-                else
-                {
-                    // Primitive value
-                    items.Add(LiteralUtils.ParsePrimitiveToken(itemContent, options.LegacyCompatibility));
-                }
+                items.Add(DecodeListItem(line, cursor, itemDepth, options));
             }
-            else
+            // LegacyCompatibility preserves this codebase's old tolerance of a line without
+            // "- " as a bare primitive item, as far as the declared count.
+            else if (options.LegacyCompatibility && items.Count < header.Length)
             {
-                // Spec §14.2 (v4.1.0): a line at list-item depth not
-                // introduced by "- " is a misplaced scalar — a
-                // structural error in BOTH strict and non-strict modes,
-                // not a valid implicit list item. LegacyCompatibility
-                // preserves this codebase's old (lenient in both modes)
-                // tolerance of treating it as a bare primitive item.
-                if (!options.LegacyCompatibility)
-                {
-                    throw new InvalidOperationException(
-                        $"Line {line.LineNumber}: misplaced scalar — list items must start with \"- \"");
-                }
-
                 cursor.Advance();
                 items.Add(LiteralUtils.ParsePrimitiveToken(line.Content, options.LegacyCompatibility));
+            }
+            // Spec §14.2: a scalar line inside an array scope is an error in both modes.
+            else if (!options.LegacyCompatibility && !ToonParser.HasUnquotedColon(line.Content))
+            {
+                throw new InvalidOperationException(
+                    $"Line {line.LineNumber}: misplaced scalar — list items must start with \"- \"");
+            }
+            // Anything else ends the list. Whoever encloses it takes the line or rejects it.
+            else
+            {
+                break;
+            }
+
+            // Whatever the item opened has been read, so a deeper line belongs to nothing (§8).
+            var next = cursor.Peek();
+            if (next != null && next.Depth > itemDepth)
+            {
+                throw new InvalidOperationException(
+                    $"Line {next.LineNumber}: over-indented line; nothing above it opens a scope at this depth");
             }
         }
 
         if (options.Strict)
         {
-            ValidationUtils.ValidateNoExtraListItems(header.Length, items.Count);
+            ValidationUtils.AssertExpectedCount(header.Length, items.Count, "list items");
         }
 
         return JsonDocument.Parse(JsonSerializer.Serialize(items)).RootElement;
+    }
+
+    /// <summary>
+    /// Decodes the item on a "- " line, together with any scope it opens.
+    /// </summary>
+    private static JsonElement DecodeListItem(ParsedLine line, LineCursor cursor, int itemDepth, DecodeOptions options)
+    {
+#if NETSTANDARD2_0
+        string itemContent = line.Content.Substring(Constants.ListItemPrefix.Length);
+#else
+        string itemContent = line.Content[Constants.ListItemPrefix.Length..];
+#endif
+
+        // Check for nested object or array
+        if (ToonParser.IsArrayHeaderAfterHyphen(itemContent, options.LegacyCompatibility))
+        {
+            // Spec §6: absence of a delimiter suffix means comma,
+            // never inherited from the parent array's delimiter.
+            var nestedHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
+            if (nestedHeader != null)
+            {
+                // Spec §6: a keyless header may carry a field list only at the
+                // document root. This library used to write the tabular (not the
+                // keyed) form here, so that one is readable on request.
+                if (nestedHeader.Header.Fields != null &&
+                    (nestedHeader.Header.IsKeyedTabular || !options.AcceptLegacyToonDotNetFormats))
+                {
+                    throw new InvalidOperationException(
+                        $"Line {line.LineNumber}: a header without a key may have a field list only at the root of a document: {itemContent}");
+                }
+
+                return DecodeArrayFromHeader(nestedHeader.Header, nestedHeader.InlineValues, cursor, itemDepth, options);
+            }
+        }
+
+        if (ToonParser.IsObjectFirstFieldAfterHyphen(itemContent))
+        {
+            // Object starting on this line. A tabular array as the
+            // first field is special-cased per spec §10: its rows
+            // sit at hyphenDepth+2, not hyphenDepth+1, so they don't
+            // collide with this object's remaining fields (read
+            // below at itemDepth+1).
+            var firstFieldHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
+            string key;
+            JsonElement value;
+
+            if (firstFieldHeader != null && firstFieldHeader.Header.Key != null && firstFieldHeader.Header.Fields != null)
+            {
+                key = firstFieldHeader.Header.Key;
+                value = DecodeArrayFromHeader(firstFieldHeader.Header, firstFieldHeader.InlineValues, cursor, itemDepth + 1, options);
+            }
+            else
+            {
+                var result = DecodeKeyValue(itemContent, cursor, itemDepth, options, isListItemFirstField: true);
+                key = result.Key;
+                value = result.Value;
+            }
+
+            var objDict = new Dictionary<string, JsonElement> { [key] = value };
+
+            // Check for more properties at the same depth
+            while (cursor.HasMoreAtDepth(itemDepth + 1))
+            {
+                var nextLine = cursor.PeekAtDepth(itemDepth + 1);
+                if (nextLine == null) break;
+
+                var (nextKey, nextValue) = DecodeKeyValuePair(nextLine, cursor, itemDepth + 1, options);
+                objDict[nextKey] = nextValue;
+            }
+
+            return JsonDocument.Parse(JsonSerializer.Serialize(objDict)).RootElement;
+        }
+
+        // Primitive value
+        return LiteralUtils.ParsePrimitiveToken(itemContent, options.LegacyCompatibility);
     }
 }
