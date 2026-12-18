@@ -57,11 +57,10 @@ foreach (var user in typedResult.Users)
 Console.WriteLine();
 
 // Example 5: Different delimiters and options
-Console.WriteLine("5. Custom Options (Pipe delimiter, Length markers):");
+Console.WriteLine("5. Custom Options (Pipe delimiter, 4-space indent):");
 var options = new EncodeOptions 
 { 
     Delimiter = '|', 
-    LengthMarker = '#',
     Indent = 4 
 };
 string customToon = Toon.Encode(userData, options);
@@ -184,12 +183,12 @@ finally
 Console.WriteLine();
 
 // Example 12: Custom encode options with a pipe delimiter
-Console.WriteLine("12. Custom Options (pipe delimiter, length marker):");
+Console.WriteLine("12. Custom Options (pipe delimiter):");
 using (var wb = BuildSampleWorkbook())
 {
-    var opts = new EncodeOptions { Delimiter = '|', LengthMarker = '#' };
+    var opts = new EncodeOptions { Delimiter = '|' };
     string toon = wb.Worksheet("Products").ToToon(opts);
-    Console.WriteLine("Products worksheet with '|' delimiter and '#' length marker:");
+    Console.WriteLine("Products worksheet with '|' delimiter:");
     Console.WriteLine(toon);
 }
 Console.WriteLine();

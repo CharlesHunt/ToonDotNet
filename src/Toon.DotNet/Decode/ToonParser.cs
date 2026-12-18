@@ -18,7 +18,7 @@ internal static class ToonParser
     /// <param name="defaultDelimiter">The delimiter in force when the bracket segment names none.</param>
     /// <param name="strict">When true (default), a repeated field name is an error; otherwise the last one wins.</param>
     /// <param name="legacyCompatibility">When true, extracted tokens (key, value, field names) are trimmed with the pre-v4 broader-whitespace rule instead of spec §12's U+0020-only rule.</param>
-    /// <param name="acceptLegacyFormats">When true, a field list written wholly with commas is also read under a tab or pipe delimiter.</param>
+    /// <param name="acceptLegacyFormats">When true, a field list written wholly with commas is also read under a tab or pipe delimiter, and the removed <c>[#N]</c> length marker on an array header.</param>
     /// <returns>Parsed header information and inline values, or null if this is not a header line.</returns>
     /// <exception cref="InvalidOperationException">Thrown for a header line that does not match the grammar.</exception>
     public static ArrayHeaderParseResult? ParseArrayHeaderLine(string content, char defaultDelimiter, bool strict = true, bool legacyCompatibility = false, bool acceptLegacyFormats = false)
@@ -35,7 +35,7 @@ internal static class ToonParser
             throw MalformedHeader(content, "the bracket segment is not closed");
 
         var parsedBracket = ParseBracketSegment(
-            content.Substring(bracketStart + 1, bracketEnd - bracketStart - 1), defaultDelimiter);
+            content.Substring(bracketStart + 1, bracketEnd - bracketStart - 1), defaultDelimiter, acceptLegacyFormats);
 
         // Spec §6: ']' is followed directly by the field list or the colon.
         int position = bracketEnd + 1;
@@ -137,7 +137,7 @@ internal static class ToonParser
     /// <summary>
     /// Parses a bracket segment to extract length, delimiter, and length marker information.
     /// </summary>
-    private static BracketParseResult ParseBracketSegment(string seg, char defaultDelimiter)
+    private static BracketParseResult ParseBracketSegment(string seg, char defaultDelimiter, bool acceptLegacyFormats)
     {
         bool hasLengthMarker = false;
         string content = seg;
@@ -176,6 +176,13 @@ internal static class ToonParser
         {
             isKeyedTabular = true;
             content = content.Substring(0, content.Length - 1);
+        }
+
+        // Spec §6: the length marker was removed in 2.0. This library wrote it on array
+        // headers and never on keyed ones, so only that form is read, and only on request.
+        if (hasLengthMarker && (!acceptLegacyFormats || isKeyedTabular))
+        {
+            throw new InvalidOperationException($"Invalid array length: {seg} (the '#' length marker was removed from TOON)");
         }
 
         // Spec §6: length is a non-negative integer with no leading zeros; a single "0"

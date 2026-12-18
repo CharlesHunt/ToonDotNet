@@ -215,8 +215,7 @@ public class SpecGapTests
     }
 
     // G2 (§6, removed in spec 2.0): the `[#N]` length marker no longer exists.
-    // EncodeOptions.LengthMarker will become [Obsolete] and stop emitting it
-    // (TOON_V4_4.md phase 6); add a #pragma warning disable CS0618 here at that point.
+    // EncodeOptions.LengthMarker is [Obsolete] and no longer emits it (phase 2d).
     [Fact]
     public void G2_length_marker_option_does_not_change_the_output()
     {
@@ -226,7 +225,9 @@ public class SpecGapTests
 
         SpecRatchet.Check(GapIds.G2_LengthMarkerNotEmitted, () =>
         {
+#pragma warning disable CS0618 // the obsolete setting is what this gap is about
             Assert.Equal("a[2]: 1,2", Toon.Encode(input, new EncodeOptions { LengthMarker = '#' }));
+#pragma warning restore CS0618
         });
     }
 

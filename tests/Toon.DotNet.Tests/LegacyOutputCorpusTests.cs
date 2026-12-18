@@ -30,7 +30,7 @@ public class LegacyOutputCorpusTests
     public static IEnumerable<object[]> ReadableByDefault =>
         Names(r => !r.Shapes.Contains(5) && !IsRejectedByDefault(r));
 
-    private static bool IsRejectedByDefault(Saved r) => r.Shapes.Contains(1) || r.Shapes.Contains(3);
+    private static bool IsRejectedByDefault(Saved r) => r.Shapes.Contains(1) || r.Shapes.Contains(2) || r.Shapes.Contains(3);
 
     public static IEnumerable<object[]> FirstFieldTabularAtShallowDepth =>
         Names(r => r.Shapes.Contains(5));

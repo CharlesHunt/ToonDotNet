@@ -175,7 +175,7 @@ public class DataTableEncodingTests
     }
 
     [Fact]
-    public void Encode_DataTableWithLengthMarker_IncludesMarker()
+    public void Encode_DataTableWithLengthMarker_WritesPlainHeader()
     {
         // Arrange
         var table = new DataTable();
@@ -184,13 +184,15 @@ public class DataTableEncodingTests
         
         table.Rows.Add(1, "Alice");
 
+#pragma warning disable CS0618 // the obsolete setting is what this test is about
         var options = new EncodeOptions { LengthMarker = '#' };
+#pragma warning restore CS0618
 
         // Act
         var result = Toon.Encode(table, options);
 
         // Assert
-        Assert.Contains("[#1]{id,name}:", result);
+        Assert.StartsWith("[1]{id,name}:", result);
     }
 
     [Fact]

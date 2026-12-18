@@ -243,17 +243,18 @@ public class ToonDecoderTests
     }
 
     [Fact]
-    public void Decode_TabularArrayWithLengthMarker_ReturnsCorrectStructure()
+    public void Decode_TabularArrayWithLengthMarker_IsReadOnlyWithTheLegacyOption()
     {
         // Arrange
         var toon = "users[#2]{id,name}:\n  1,Alice\n  2,Bob";
 
         // Act
-        var result = Toon.Decode(toon);
+        var result = Toon.Decode(toon, new DecodeOptions { AcceptLegacyToonDotNetFormats = true });
 
         // Assert
         var users = result.GetProperty("users");
         Assert.Equal(2, users.GetArrayLength());
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon));
     }
 
     [Fact]

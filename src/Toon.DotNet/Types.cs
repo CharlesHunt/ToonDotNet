@@ -45,9 +45,12 @@ public class EncodeOptions
     public char Delimiter { get; set; } = Constants.DefaultDelimiter;
 
     /// <summary>
-    /// Optional marker to prefix array lengths in headers.
-    /// When set to '#', arrays render as [#N] instead of [N].
+    /// Obsolete and ignored. It prefixed array lengths in headers (<c>[#N]</c>), a marker
+    /// that TOON spec 2.0 removed. Headers are always written as <c>[N]</c>. To read
+    /// documents written with the marker, set
+    /// <see cref="DecodeOptions.AcceptLegacyToonDotNetFormats"/>.
     /// </summary>
+    [Obsolete("The [#N] length marker was removed from TOON in spec 2.0. This setting is ignored.")]
     public char? LengthMarker { get; set; }
 
     /// <summary>
@@ -101,11 +104,12 @@ public class DecodeOptions
     /// successful decodes: a document that decodes without it decodes to the same
     /// value with it.
     /// <para>
-    /// It currently affects two forms: a comma-separated field list under a tab or
-    /// pipe delimiter, such as <c>items[2|]{sku,qty}:</c>, and a tabular header
-    /// without a key inside a list item, such as <c>- [2]{sku,qty}:</c>. Encoding
-    /// with <see cref="ToonSpecVersion.V3"/> still writes the first, so reading that
-    /// output needs this option.
+    /// It currently affects three forms: a comma-separated field list under a tab or
+    /// pipe delimiter, such as <c>items[2|]{sku,qty}:</c>; the <c>#</c> length marker
+    /// on an array header, such as <c>items[#2]:</c>; and a tabular header without a
+    /// key inside a list item, such as <c>- [2]{sku,qty}:</c>. Encoding with
+    /// <see cref="ToonSpecVersion.V3"/> still writes the first, so reading that output
+    /// needs this option.
     /// </para>
     /// <para>
     /// It is meant for reading old data and is independent of

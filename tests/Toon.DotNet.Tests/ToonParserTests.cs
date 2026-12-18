@@ -474,7 +474,7 @@ public class ToonParserTests
         var input = "items[#3]: 1,2,3";
 
         // Act
-        var result = ToonParser.ParseArrayHeaderLine(input, ',');
+        var result = ToonParser.ParseArrayHeaderLine(input, ',', acceptLegacyFormats: true);
 
         // Assert
         Assert.NotNull(result);
@@ -659,7 +659,7 @@ public class ToonParserTests
         var input = "items[#3|]: 1|2|3";
 
         // Act
-        var result = ToonParser.ParseArrayHeaderLine(input, ',');
+        var result = ToonParser.ParseArrayHeaderLine(input, ',', acceptLegacyFormats: true);
 
         // Assert
         Assert.NotNull(result);

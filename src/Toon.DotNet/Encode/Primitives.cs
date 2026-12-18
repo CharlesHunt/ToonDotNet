@@ -36,12 +36,11 @@ internal static class Primitives
     /// <param name="length">The array length.</param>
     /// <param name="key">Optional key name.</param>
     /// <param name="delimiter">The delimiter character.</param>
-    /// <param name="lengthMarker">Optional length marker character.</param>
     /// <param name="fields">Optional tabular field list, including any nested field groups.</param>
     /// <param name="specVersion">Under <see cref="ToonSpecVersion.V3"/> the field list is written with commas whatever the delimiter.</param>
     /// <returns>The formatted header string.</returns>
     public static string FormatHeader(int length, string? key = null, char delimiter = Constants.DefaultDelimiter,
-        char? lengthMarker = null, TabularField[]? fields = null, ToonSpecVersion specVersion = ToonSpecVersion.V4)
+        TabularField[]? fields = null, ToonSpecVersion specVersion = ToonSpecVersion.V4)
     {
         var parts = new List<string>();
 
@@ -51,9 +50,6 @@ internal static class Primitives
             parts.Add(EncodeKey(key));
         }
 
-        // Format length with optional marker and delimiter suffix
-        string lengthPart = lengthMarker.HasValue ? $"{lengthMarker}{length}" : length.ToString();
-
         // Add delimiter suffix if not default
         string delimiterSuffix = "";
         if (delimiter != Constants.DefaultDelimiter)
@@ -61,7 +57,7 @@ internal static class Primitives
             delimiterSuffix = delimiter.ToString();
         }
 
-        parts.Add($"[{lengthPart}{delimiterSuffix}]");
+        parts.Add($"[{length}{delimiterSuffix}]");
 
         // Add fields if present, expanding nested field groups (v4.0.0
         // RFC #46) recursively, e.g. "customer{name,country}".
@@ -147,12 +143,11 @@ internal static class Primitives
     /// <param name="elements">The array elements.</param>
     /// <param name="delimiter">The delimiter to use.</param>
     /// <param name="key">Optional key name.</param>
-    /// <param name="lengthMarker">Optional length marker.</param>
     /// <param name="specVersion">Which TOON grammar's quoting rules to apply — see <see cref="StringUtils.EscapeString"/>.</param>
     /// <returns>The formatted line.</returns>
-    public static string FormatInlineArrayLine(JsonElement[] elements, char delimiter, string? key = null, char? lengthMarker = null, ToonSpecVersion specVersion = ToonSpecVersion.V4)
+    public static string FormatInlineArrayLine(JsonElement[] elements, char delimiter, string? key = null, ToonSpecVersion specVersion = ToonSpecVersion.V4)
     {
-        string header = FormatHeader(elements.Length, key, delimiter, lengthMarker);
+        string header = FormatHeader(elements.Length, key, delimiter);
 
         if (elements.Length == 0)
         {

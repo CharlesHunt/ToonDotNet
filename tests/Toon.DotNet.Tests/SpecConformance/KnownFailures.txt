@@ -19,10 +19,6 @@
 # 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/validation-errors#72  P2 B2 §6 throws on the removed [#N] length marker in a root header
-decode/validation-errors#73  P2 B2 §6 throws on the removed [#N] length marker in a field header
-decode/validation-errors#74  P2 B2 §6 throws on the removed [#N] length marker in a keyless list-item header
-decode/validation-errors#75  P2 B2 §6 throws on the removed [#N] length marker in a list-item first-field header
 decode/arrays-nested#18  P3 C1 §14.4 keeps every list item when the count mismatches in non-strict mode
 decode/arrays-nested#24  P3 C1 §14.4 keeps list items under a legacy [0] header in non-strict mode
 decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
@@ -75,4 +71,3 @@ gap/F3-unpaired-surrogate-throws  P5 F3 unpaired surrogate in a value or key is 
 gap/F5-exponent-form-lowercase-signed  P5 F5 1e-7 not 1e-07 (spec SHOULD, not MUST)
 gap/H1-invalid-utf8-throws-in-both-modes  P6 H1 non-strict stream decode must throw, not substitute U+FFFD
 gap/H2-stream-encode-emits-no-bom  P6 H2 Encode(Stream)/EncodeAsync write EF BB BF
-gap/G2-length-marker-not-emitted  P6 G2 EncodeOptions.LengthMarker still emits [#N]
