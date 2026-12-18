@@ -87,6 +87,17 @@ public class ListScopeTests
         Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, NonStrict));
     }
 
+    // Keyed entries were already read past the count, so the leftover-line check must not
+    // turn them into an error.
+    [Theory]
+    [InlineData("m[1:]{v}:\n  a: 1\n  b: 2\nz: 9", """{"m":{"a":{"v":1},"b":{"v":2}},"z":9}""")]
+    [InlineData("[1:]{v}:\n  a: 1\n  b: 2", """{"a":{"v":1},"b":{"v":2}}""")]
+    public void Every_keyed_entry_is_read_when_the_count_is_wrong(string toon, string expected)
+    {
+        Assert.Equal(expected, Decoded(toon, NonStrict));
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon));
+    }
+
     // LegacyCompatibility keeps its tolerance of a line at item depth without "- ", within
     // the declared count, as before.
     [Theory]
