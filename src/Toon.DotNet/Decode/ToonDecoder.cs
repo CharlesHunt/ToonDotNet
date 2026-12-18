@@ -249,15 +249,14 @@ internal static class ToonDecoder
     /// whose entry rows each carry their own key, unlike a positional
     /// tabular array (§9.3). Reuses <see cref="BuildTabularRowElement"/>
     /// for the per-entry cell-to-field walk, since an entry row's value
-    /// portion decodes exactly like a §9.3 tabular row.
+    /// portion decodes exactly like a §9.3 tabular row. Like a table, the
+    /// scope is read to its end whatever N says; N is only checked, and only
+    /// in strict mode (§14.4). The width of each entry row is checked in both
+    /// modes (§14.1), and a line at entry depth without a colon is an error
+    /// in both modes (§9.5).
     /// </summary>
     private static JsonElement DecodeKeyedTabularObject(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options)
     {
-        if (header.Length == 0)
-        {
-            return JsonDocument.Parse("{}").RootElement;
-        }
-
         int? firstLine = cursor.Peek()?.LineNumber;
 
         var entries = new Dictionary<string, JsonElement>();
@@ -277,13 +276,7 @@ internal static class ToonDecoder
             // keyed scope ends only on depth decrease or end of input.
             if (!ToonParser.HasUnquotedColon(line.Content))
             {
-                if (options.Strict)
-                {
-                    throw new InvalidOperationException($"Line {line.LineNumber}: expected a keyed tabular entry row (\"key: values\")");
-                }
-
-                cursor.Advance();
-                continue;
+                throw new InvalidOperationException($"Line {line.LineNumber}: expected a keyed tabular entry row (\"key: values\")");
             }
 
             cursor.Advance();
@@ -298,11 +291,10 @@ internal static class ToonDecoder
             var values = ToonParser.ParseDelimitedValues(cellsContent, header.Delimiter, options.LegacyCompatibility);
             var primitives = ToonParser.MapRowValuesToPrimitives(values);
 
-            // Spec §9.5: strict mode MUST enforce each entry row's cell
-            // count equals the leaf-field count.
+            // Spec §9.5, §14.1: each entry row's cell count equals the leaf-field count, in both modes.
+            ValidationUtils.AssertExpectedCount(leafFieldCount, primitives.Length, "keyed tabular entry cells");
             if (options.Strict)
             {
-                ValidationUtils.AssertExpectedCount(leafFieldCount, primitives.Length, "keyed tabular entry cells");
                 ValidationUtils.AssertNoDuplicateKey(entries.ContainsKey(keyResult.Key), keyResult.Key);
             }
 
