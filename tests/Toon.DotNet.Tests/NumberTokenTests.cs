@@ -240,6 +240,36 @@ public class NumberTokenTests
         }
     }
 
+    // The behavior the Decode XML docs describe for a number that kept its exact text (Copilot's review of #27:
+    // GetDecimal() is not "throws for everything that does not fit"). Pinned so the documentation cannot drift.
+    [Fact]
+    public void The_typed_getters_behave_as_the_Decode_documentation_says()
+    {
+        // fits a decimal exactly, though not a long
+        var big = Value("99999999999999999999");
+        Assert.Throws<FormatException>(() => big.GetInt64());
+        Assert.Equal(99999999999999999999m, big.GetDecimal());
+        Assert.Equal(1e20, big.GetDouble());                       // rounded, no exception
+
+        var precise = Value("1.00000000000000000001");
+        Assert.Equal(1.00000000000000000001m, precise.GetDecimal()); // exact
+        Assert.Equal(1.0, precise.GetDouble());                      // the digits are gone
+
+        // too large for a decimal: it throws; a double does not
+        var huge = Value("1e999");
+        Assert.Throws<FormatException>(() => huge.GetDecimal());
+        Assert.True(double.IsInfinity(huge.GetDouble()));
+
+        // too small: neither throws, both read 0, and double.IsFinite cannot tell
+        var tiny = Value("1e-999");
+        Assert.Equal(0m, tiny.GetDecimal());
+        Assert.Equal(0.0, tiny.GetDouble());
+        Assert.True(double.IsFinite(tiny.GetDouble()));
+
+        // only the raw text is exact
+        Assert.Equal("1e-999", tiny.GetRawText());
+    }
+
     // What the encoder writes, the decoder reads back as the same number (the encoder's numbers are all
     // inside the §4 grammar, so the scanner must accept every one of them).
     [Fact]
