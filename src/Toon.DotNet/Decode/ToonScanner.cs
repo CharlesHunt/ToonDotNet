@@ -118,6 +118,32 @@ internal class LineCursor
     }
 
     /// <summary>
+    /// Spec §14.4 (5), the non-strict depth-jump recovery. Called where a scope opens, with its
+    /// content depth c. When the next line stands deeper, at m, then m becomes the content depth:
+    /// every line from here to the first one shallower than c is moved m - c levels shallower, and a
+    /// line among them shallower than m is an error.
+    /// </summary>
+    public void AdoptJumpedDepth(int contentDepth)
+    {
+        var first = Peek();
+        if (first == null || first.Depth <= contentDepth)
+            return;
+
+        int adopted = first.Depth;
+        int shift = adopted - contentDepth;
+        for (int i = _index; i < _lines.Length && _lines[i].Depth >= contentDepth; i++)
+        {
+            if (_lines[i].Depth < adopted)
+            {
+                throw new InvalidOperationException(
+                    $"Line {_lines[i].LineNumber}: a line below the depth adopted for this scope ({adopted}) but not below the scope");
+            }
+
+            _lines[i].Depth -= shift;
+        }
+    }
+
+    /// <summary>
     /// Checks if there are more lines at the target depth.
     /// </summary>
     /// <param name="targetDepth">The depth to check for.</param>

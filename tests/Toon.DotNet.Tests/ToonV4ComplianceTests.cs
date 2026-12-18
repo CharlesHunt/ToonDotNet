@@ -672,15 +672,14 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_DepthJumpDirectlyUnderObjectField_NonStrictMode_Throws()
+    public void Decode_DepthJumpDirectlyUnderObjectField_NonStrictMode_AdoptsTheDepth()
     {
         string toon = "a:\n    b: 1";
 
         var options = new DecodeOptions { Strict = false };
 
-        // TOON_V4_4.md C3: nothing is dropped silently. C4 (depth-jump recovery) is still
-        // to come, and will decode this as a nested object.
-        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, options));
+        // Spec §14.4 (5): the jumped line's depth becomes the content depth (TOON_V4_4.md C4).
+        Assert.Equal("""{"a":{"b":1}}""", System.Text.Json.JsonSerializer.Serialize(Toon.Decode(toon, options)));
     }
 
     [Fact]
