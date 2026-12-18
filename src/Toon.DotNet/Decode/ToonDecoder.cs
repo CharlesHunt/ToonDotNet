@@ -186,6 +186,7 @@ internal static class ToonDecoder
             // below are its siblings. (Arrays in this position have their own depth
             // handling and do not come through here.)
             int nestedDepth = baseDepth + (isListItemFirstField ? 2 : 1);
+            AdoptJumpedDepth(cursor, nestedDepth, options);
             if (cursor.HasMoreAtDepth(nestedDepth))
             {
                 // Nested content
@@ -208,6 +209,20 @@ internal static class ToonDecoder
     }
 
     /// <summary>
+    /// Where a scope opens with content depth <paramref name="contentDepth"/>, applies the
+    /// non-strict depth-jump recovery of spec §14.4 (5). Strict mode never recovers, so a deeper
+    /// first line is left for the scope rules to reject. It is not called where a field opens no
+    /// scope (<c>- a: 1</c>), so a deeper line after that stays over-indented.
+    /// </summary>
+    private static void AdoptJumpedDepth(LineCursor cursor, int contentDepth, DecodeOptions options)
+    {
+        if (!options.Strict)
+        {
+            cursor.AdoptJumpedDepth(contentDepth);
+        }
+    }
+
+    /// <summary>
     /// Decodes an array from header information.
     /// </summary>
     private static JsonElement DecodeArrayFromHeader(ArrayHeaderInfo header, JsonElement[]? inlineValues, LineCursor cursor, int baseDepth, DecodeOptions options, bool shallowFirstField = false)
@@ -222,6 +237,8 @@ internal static class ToonDecoder
 
             return JsonDocument.Parse(JsonSerializer.Serialize(inlineValues)).RootElement;
         }
+
+        AdoptJumpedDepth(cursor, baseDepth + 1, options);
 
         // Spec §12: the span that may hold no blank line starts at the first item or
         // row, not at the header.
@@ -260,6 +277,7 @@ internal static class ToonDecoder
     /// </summary>
     private static JsonElement DecodeKeyedTabularObject(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options)
     {
+        AdoptJumpedDepth(cursor, baseDepth + 1, options);
         int? firstLine = cursor.Peek()?.LineNumber;
 
         var entries = new Dictionary<string, JsonElement>();

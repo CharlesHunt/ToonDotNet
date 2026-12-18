@@ -76,15 +76,15 @@ public class ListScopeTests
         Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, NonStrict));
     }
 
-    // §14.4 (5), depth-jump recovery, is not implemented yet. Until it is, a jumped list is
-    // an error in non-strict mode; before, it decoded to an empty list and lost the lines.
+    // A jumped list is an error in strict mode, and in non-strict mode its depth is adopted
+    // (§14.4 (5), see DepthJumpTests). It is never silently dropped.
     [Theory]
-    [InlineData("a[2]:\n      - x\n      - y")]
-    [InlineData("a[1]:\n  - [1]:\n        - x")]
-    public void A_depth_jump_is_not_silently_dropped(string toon)
+    [InlineData("a[2]:\n      - x\n      - y", """{"a":["x","y"]}""")]
+    [InlineData("a[1]:\n  - [1]:\n        - x", """{"a":[["x"]]}""")]
+    public void A_depth_jump_is_not_silently_dropped(string toon, string expected)
     {
         Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon));
-        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, NonStrict));
+        Assert.Equal(expected, Decoded(toon, NonStrict));
     }
 
     // Keyed entries were already read past the count, so the leftover-line check must not

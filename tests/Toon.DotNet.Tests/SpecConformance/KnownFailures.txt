@@ -19,7 +19,6 @@
 # 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/indentation-errors#24  P3 C4 §14.4 adopts the depth of a jumped first line in non-strict mode
 decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings
 decode/numbers#11  P4 E2 §4 treats leading-plus tokens in array as strings
 decode/numbers#12  P4 E2 §4 treats Infinity, NaN, and case variants of literals as strings
