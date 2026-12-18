@@ -88,18 +88,23 @@ public static partial class Toon
     /// <returns>A JsonElement representing the decoded data structure.</returns>
     /// <remarks>
     /// <para>
-    /// Number tokens follow spec §4: only <c>-?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?</c> in ASCII is a number.
+    /// Number tokens follow spec §4: only <c>-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?</c> in ASCII is a number.
     /// <c>.5</c>, <c>1.</c>, <c>+1</c>, <c>Infinity</c>, <c>NaN</c>, <c>0x10</c> and <c>1_000</c> are strings.
     /// </para>
     /// <para>
     /// Out-of-range policy: a number that fits a 64-bit integer or a finite double decodes to that value
     /// (<c>1.5000</c> reads as <c>1.5</c>). A number that does not fit without losing digits, such as
     /// <c>99999999999999999999</c>, <c>1e999</c> or <c>1e-999</c>, is still a JSON number and keeps its exact text,
-    /// available from <see cref="JsonElement.GetRawText"/>. <see cref="JsonElement.GetInt64"/> and
-    /// <see cref="JsonElement.GetDecimal"/> throw <see cref="FormatException"/> for such a value, but
-    /// <see cref="JsonElement.GetDouble"/> does not throw: it returns infinity for <c>1e999</c> and a rounded value
-    /// for <c>99999999999999999999</c>. Check <c>double.IsFinite</c> after <c>GetDouble()</c>, or use
-    /// <c>GetDecimal()</c> or <c>GetRawText()</c>, when a document may hold such numbers.
+    /// available from <see cref="JsonElement.GetRawText"/>. What the typed getters do with such a value differs, and
+    /// only <c>GetRawText()</c> is always exact:
+    /// <see cref="JsonElement.GetInt64"/> throws <see cref="FormatException"/> for an integer beyond 64 bits and for
+    /// anything with a fraction or exponent;
+    /// <see cref="JsonElement.GetDecimal"/> returns the exact value of <c>99999999999999999999</c> and of
+    /// <c>1.00000000000000000001</c>, throws <see cref="FormatException"/> when the value is too large for a decimal
+    /// (<c>1e999</c>), and quietly rounds a value that is too small or too precise (<c>1e-999</c> reads as 0);
+    /// <see cref="JsonElement.GetDouble"/> never throws: it returns infinity for <c>1e999</c>, 0 for <c>1e-999</c>,
+    /// and a rounded value for <c>99999999999999999999</c>. <c>double.IsFinite</c> catches only the infinity, not
+    /// rounding or underflow to zero. When exact digits matter, read <c>GetRawText()</c> and convert it yourself.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException">Thrown when input is null or empty.</exception>
