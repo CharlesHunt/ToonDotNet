@@ -86,6 +86,22 @@ public static partial class Toon
     /// <param name="input">The TOON format string to decode.</param>
     /// <param name="options">Optional decoding options. If null, default options are used.</param>
     /// <returns>A JsonElement representing the decoded data structure.</returns>
+    /// <remarks>
+    /// <para>
+    /// Number tokens follow spec §4: only <c>-?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?</c> in ASCII is a number.
+    /// <c>.5</c>, <c>1.</c>, <c>+1</c>, <c>Infinity</c>, <c>NaN</c>, <c>0x10</c> and <c>1_000</c> are strings.
+    /// </para>
+    /// <para>
+    /// Out-of-range policy: a number that fits a 64-bit integer or a finite double decodes to that value
+    /// (<c>1.5000</c> reads as <c>1.5</c>). A number that does not fit without losing digits, such as
+    /// <c>99999999999999999999</c>, <c>1e999</c> or <c>1e-999</c>, is still a JSON number and keeps its exact text,
+    /// available from <see cref="JsonElement.GetRawText"/>. <see cref="JsonElement.GetInt64"/> and
+    /// <see cref="JsonElement.GetDecimal"/> throw <see cref="FormatException"/> for such a value, but
+    /// <see cref="JsonElement.GetDouble"/> does not throw: it returns infinity for <c>1e999</c> and a rounded value
+    /// for <c>99999999999999999999</c>. Check <c>double.IsFinite</c> after <c>GetDouble()</c>, or use
+    /// <c>GetDecimal()</c> or <c>GetRawText()</c>, when a document may hold such numbers.
+    /// </para>
+    /// </remarks>
     /// <exception cref="ArgumentException">Thrown when input is null or empty.</exception>
     /// <exception cref="InvalidOperationException">Thrown when input contains invalid TOON syntax.</exception>
     /// <example>
