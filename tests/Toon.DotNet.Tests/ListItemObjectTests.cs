@@ -122,11 +122,13 @@ public class ListItemObjectTests
     public void A_keyed_first_field_round_trips_in_every_delimiter(string json)
     {
         using var source = JsonDocument.Parse(json);
+        // Serialized from the parsed source, so the comparison keeps every space inside keys and values.
+        string expected = JsonSerializer.Serialize(source.RootElement);
         foreach (char delimiter in new[] { ',', '\t', '|' })
         {
             string toon = Toon.Encode(source.RootElement, new EncodeOptions { Delimiter = delimiter });
-            Assert.Equal(json.Replace(" ", ""), Decoded(toon, new DecodeOptions()).Replace(" ", ""));
-            Assert.Equal(json.Replace(" ", ""), Decoded(toon, NonStrict).Replace(" ", ""));
+            Assert.Equal(expected, Decoded(toon, new DecodeOptions()));
+            Assert.Equal(expected, Decoded(toon, NonStrict));
         }
     }
 }
