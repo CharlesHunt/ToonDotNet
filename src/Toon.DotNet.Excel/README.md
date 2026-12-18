@@ -289,7 +289,7 @@ Options are passed directly from [ToonDotNet](https://www.nuget.org/packages/Too
 |---|---|---|
 | `Indent` | `2` | Spaces per indentation level |
 | `Delimiter` | `','` | Column delimiter for tabular rows |
-| `LengthMarker` | `null` | Optional prefix for array lengths (e.g. `'#'` produces `[#3]`) |
+| `LengthMarker` | `null` | Obsolete and ignored: TOON spec 2.0 removed the `[#N]` length marker |
 | `SpecVersion` | `ToonSpecVersion.V4` | Controls nested field groups, keyed tabular form, and leading-plus numeric-like string quoting on the encode side |
 
 ### `DecodeOptions`

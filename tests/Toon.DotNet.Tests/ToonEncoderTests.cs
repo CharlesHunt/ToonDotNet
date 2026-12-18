@@ -210,17 +210,19 @@ public class ToonEncoderTests
     }
 
     [Fact]
-    public void Encode_ArrayWithLengthMarker_IncludesLengthMarker()
+    public void Encode_ArrayWithLengthMarker_WritesPlainHeader()
     {
         // Arrange
         var data = new[] { 1, 2, 3 };
+#pragma warning disable CS0618 // the obsolete setting is what this test is about
         var options = new EncodeOptions { LengthMarker = '#' };
+#pragma warning restore CS0618
 
         // Act
         var result = Toon.Encode(data, options);
 
         // Assert
-        Assert.Contains("[#3]:", result);
+        Assert.Equal("[3]: 1,2,3", result);
     }
 
     [Fact]
@@ -687,15 +689,14 @@ public class ToonEncoderTests
         var options = new EncodeOptions
         {
             Indent = 4,
-            Delimiter = '|',
-            LengthMarker = '#'
+            Delimiter = '|'
         };
 
         // Act
         var result = Toon.Encode(data, options);
 
         // Assert
-        Assert.Contains("[#3|]:", result); // Length marker and delimiter
+        Assert.Contains("[3|]:", result); // Delimiter in the header
         Assert.Contains("1|2|3", result); // Pipe delimiter
     }
 

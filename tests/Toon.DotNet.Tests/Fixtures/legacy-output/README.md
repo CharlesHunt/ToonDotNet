@@ -34,7 +34,7 @@ array of arrays while encoding, so its output does not hold the input.
 
 ## What the decoder does with it today
 
-Shapes 1 and 3 are rejected by default and decode to `input` with
-`DecodeOptions.AcceptLegacyToonDotNetFormats = true`. Shapes 2 and 4 still decode by default. Shape 5
+Shapes 1, 2 and 3 are rejected by default and decode to `input` with
+`DecodeOptions.AcceptLegacyToonDotNetFormats = true`. Shape 4 still decodes by default. Shape 5
 does not decode. `LegacyOutputCorpusTests` pins all three, and each step of the phase order
 (decision 7) moves the shape it covers to the first group.

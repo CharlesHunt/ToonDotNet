@@ -258,7 +258,7 @@ The most efficient way to convert TOON format back to JSON:
 `EncodeOptions`
 - `Indent` — spaces per level (default:2)
 - `Delimiter` — value delimiter for rows/inline arrays (default: ',')
-- `LengthMarker` — optional array length marker (e.g. '#')
+- `LengthMarker` — obsolete and ignored: TOON spec 2.0 removed the `[#N]` length marker
 - `SpecVersion` — `ToonSpecVersion.V4` (default) or `.V3`. Controls nested field groups, keyed tabular form, and leading-plus numeric-like string quoting — see [Spec compliance](#spec-compliance)
 
 `DecodeOptions`
@@ -272,8 +272,7 @@ The most efficient way to convert TOON format back to JSON:
 ```csharp
 var opts = new EncodeOptions {
  Indent =4,
- Delimiter = '|',
- LengthMarker = '#'
+ Delimiter = '|'
 };
 var toon = Toon.Encode(data, opts);
 ```

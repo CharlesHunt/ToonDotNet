@@ -45,7 +45,6 @@ public class ToonFromJsonTests
         var options = new EncodeOptions
         {
             Delimiter = '|',
-            LengthMarker = '#',
             Indent = 4
         };
 
@@ -53,7 +52,7 @@ public class ToonFromJsonTests
         string toon = Toon.FromJson(json, options);
 
         // Assert
-        Assert.Contains("[#2|]", toon);
+        Assert.Contains("[2|]", toon);
         Assert.Contains("|", toon);
     }
 
@@ -233,7 +232,7 @@ public class ToonFromJsonTests
         var json = "[{\"id\":1},{\"id\":2}]";
         var tempFile = Path.GetTempFileName();
         File.WriteAllText(tempFile, json);
-        var options = new EncodeOptions { Delimiter = '|', LengthMarker = '#' };
+        var options = new EncodeOptions { Delimiter = '|' };
 
         try
         {
@@ -241,7 +240,7 @@ public class ToonFromJsonTests
             string toon = Toon.FromJsonFile(tempFile, options);
 
             // Assert
-            Assert.Contains("[#2|]", toon);
+            Assert.Contains("[2|]", toon);
         }
         finally
         {

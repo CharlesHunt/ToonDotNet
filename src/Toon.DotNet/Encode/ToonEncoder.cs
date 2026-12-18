@@ -190,7 +190,7 @@ internal static class ToonEncoder
 
         if (elements.Length == 0)
         {
-            string header = Primitives.FormatHeader(0, key, options.Delimiter, options.LengthMarker);
+            string header = Primitives.FormatHeader(0, key, options.Delimiter);
             writer.Push(depth, header);
             return;
         }
@@ -198,7 +198,7 @@ internal static class ToonEncoder
         // Primitive array
         if (Normalizer.IsArrayOfPrimitives(value))
         {
-            string formatted = Primitives.FormatInlineArrayLine(elements, options.Delimiter, key, options.LengthMarker, options.SpecVersion);
+            string formatted = Primitives.FormatInlineArrayLine(elements, options.Delimiter, key, options.SpecVersion);
             writer.Push(depth, formatted);
             return;
         }
@@ -238,7 +238,7 @@ internal static class ToonEncoder
     /// </summary>
     private static void EncodeArrayOfArraysAsListItems(string? key, JsonElement[] values, LineWriter writer, int depth, EncodeOptions options)
     {
-        string header = Primitives.FormatHeader(values.Length, key, options.Delimiter, options.LengthMarker);
+        string header = Primitives.FormatHeader(values.Length, key, options.Delimiter);
         writer.Push(depth, header);
 
         foreach (var arr in values)
@@ -246,7 +246,7 @@ internal static class ToonEncoder
             if (Normalizer.IsArrayOfPrimitives(arr))
             {
                 var elements = arr.EnumerateArray().ToArray();
-                string inline = Primitives.FormatInlineArrayLine(elements, options.Delimiter, null, options.LengthMarker, options.SpecVersion);
+                string inline = Primitives.FormatInlineArrayLine(elements, options.Delimiter, null, options.SpecVersion);
                 writer.Push(depth + 1, $"{Constants.ListItemPrefix}{inline}");
             }
         }
@@ -257,7 +257,7 @@ internal static class ToonEncoder
     /// </summary>
     private static void EncodeArrayOfObjectsAsTabular(string? key, JsonElement[] rows, TabularField[] header, LineWriter writer, int depth, EncodeOptions options)
     {
-        string formattedHeader = Primitives.FormatHeader(rows.Length, key, options.Delimiter, options.LengthMarker, header, options.SpecVersion);
+        string formattedHeader = Primitives.FormatHeader(rows.Length, key, options.Delimiter, header, options.SpecVersion);
         writer.Push(depth, formattedHeader);
 
         WriteTabularRows(rows, header, writer, depth + 1, options);
@@ -430,7 +430,7 @@ internal static class ToonEncoder
     /// </summary>
     private static void EncodeMixedArrayAsListItems(string? key, JsonElement[] items, LineWriter writer, int depth, EncodeOptions options)
     {
-        string header = Primitives.FormatHeader(items.Length, key, options.Delimiter, options.LengthMarker);
+        string header = Primitives.FormatHeader(items.Length, key, options.Delimiter);
         writer.Push(depth, header);
 
         foreach (var item in items)
@@ -451,7 +451,7 @@ internal static class ToonEncoder
         else if (Normalizer.IsJsonArray(value) && Normalizer.IsArrayOfPrimitives(value))
         {
             var elements = value.EnumerateArray().ToArray();
-            string inline = Primitives.FormatInlineArrayLine(elements, options.Delimiter, null, options.LengthMarker, options.SpecVersion);
+            string inline = Primitives.FormatInlineArrayLine(elements, options.Delimiter, null, options.SpecVersion);
             writer.Push(depth, $"{Constants.ListItemPrefix}{inline}");
         }
         else if (Normalizer.IsJsonArray(value))
@@ -463,7 +463,7 @@ internal static class ToonEncoder
             // header may carry a field list only at the root (§6). That holds
             // under V3 too.
             var elements = value.EnumerateArray().ToArray();
-            string header = Primitives.FormatHeader(elements.Length, null, options.Delimiter, options.LengthMarker);
+            string header = Primitives.FormatHeader(elements.Length, null, options.Delimiter);
             writer.Push(depth, $"{Constants.ListItemPrefix}{header}");
 
             foreach (var item in elements)
@@ -504,7 +504,7 @@ internal static class ToonEncoder
             {
                 // Inline format for primitive arrays
                 var elements = firstValue.EnumerateArray().ToArray();
-                string formatted = Primitives.FormatInlineArrayLine(elements, options.Delimiter, firstProperty.Name, options.LengthMarker, options.SpecVersion);
+                string formatted = Primitives.FormatInlineArrayLine(elements, options.Delimiter, firstProperty.Name, options.SpecVersion);
                 writer.Push(depth, $"{Constants.ListItemPrefix}{formatted}");
             }
             else if (Normalizer.IsArrayOfObjects(firstValue))
@@ -518,7 +518,7 @@ internal static class ToonEncoder
                     // §10: rows sit at depth+2 so they don't collide with
                     // this object's remaining fields, written at depth+1
                     // below.
-                    string formattedHeader = Primitives.FormatHeader(arrayElements.Length, firstProperty.Name, options.Delimiter, options.LengthMarker, header, options.SpecVersion);
+                    string formattedHeader = Primitives.FormatHeader(arrayElements.Length, firstProperty.Name, options.Delimiter, header, options.SpecVersion);
                     writer.Push(depth, $"{Constants.ListItemPrefix}{formattedHeader}");
                     WriteTabularRows(arrayElements, header, writer, depth + 2, options);
                 }
