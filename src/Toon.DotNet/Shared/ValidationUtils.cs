@@ -39,20 +39,6 @@ internal static class ValidationUtils
     }
 
     /// <summary>
-    /// Validates that there are no extra tabular rows beyond what was declared.
-    /// </summary>
-    /// <param name="declaredCount">The declared number of rows.</param>
-    /// <param name="actualCount">The actual number of rows found.</param>
-    /// <exception cref="InvalidOperationException">Thrown when there are too many rows.</exception>
-    public static void ValidateNoExtraTabularRows(int declaredCount, int actualCount)
-    {
-        if (actualCount > declaredCount)
-        {
-            throw new InvalidOperationException($"Tabular array declared {declaredCount} rows but found {actualCount}");
-        }
-    }
-
-    /// <summary>
     /// Validates that an object key has not already been seen at the same depth (strict mode only).
     /// </summary>
     /// <param name="isDuplicate">Whether the key already exists in the object being decoded.</param>

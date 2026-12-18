@@ -472,11 +472,14 @@ internal static class ToonParser
     }
 
     /// <summary>
-    /// Maps string values to JsonElement primitives.
+    /// Maps the values of an inline array or a row to JsonElement primitives. Spec §4 and
+    /// §9.3: the empty-array token does not apply here, so "[]" is the string.
     /// </summary>
     public static JsonElement[] MapRowValuesToPrimitives(string[] values)
     {
-        return values.Select(v => LiteralUtils.ParsePrimitiveToken(v)).ToArray();
+        return values.Select(v => v == "[]"
+            ? JsonDocument.Parse("\"[]\"").RootElement
+            : LiteralUtils.ParsePrimitiveToken(v)).ToArray();
     }
 
     /// <summary>
@@ -577,6 +580,21 @@ internal static class ToonParser
     public static bool HasUnquotedColon(string content)
     {
         return FindUnquotedChar(content, Constants.Colon) != -1;
+    }
+
+    /// <summary>
+    /// Says whether a line at row depth is a row of a table (spec §9.3): it has no unquoted
+    /// colon, or the table's delimiter comes before the first one. Any other line, such as
+    /// "key: value", ends the table.
+    /// </summary>
+    public static bool IsTabularRow(string content, char delimiter)
+    {
+        int colon = FindUnquotedChar(content, Constants.Colon);
+        if (colon == -1)
+            return true;
+
+        int firstDelimiter = FindUnquotedChar(content, delimiter);
+        return firstDelimiter != -1 && firstDelimiter < colon;
     }
 
     /// <summary>

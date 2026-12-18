@@ -223,12 +223,6 @@ internal static class ToonDecoder
             return JsonDocument.Parse(JsonSerializer.Serialize(inlineValues)).RootElement;
         }
 
-        // An empty table has no rows to read. A list is read whatever its count says.
-        if (header.Length == 0 && header.Fields != null)
-        {
-            return JsonDocument.Parse("[]").RootElement;
-        }
-
         // Spec §12: the span that may hold no blank line starts at the first item or
         // row, not at the header.
         int? firstLine = cursor.Peek()?.LineNumber;
@@ -333,39 +327,29 @@ internal static class ToonDecoder
     }
 
     /// <summary>
-    /// Decodes a tabular array.
+    /// Decodes a tabular array (spec §9.3). A table is a scope, not a count: it ends at a
+    /// shallower or deeper line, at the first line at row depth that is not a row, or at
+    /// the end of input. The declared length is only checked, and only in strict mode
+    /// (§14.4); the width of each row is checked in both modes (§14.1).
     /// </summary>
     private static JsonElement DecodeTabularArray(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options)
     {
         var rows = new List<JsonElement>();
-        int expectedDepth = baseDepth + 1;
+        int rowDepth = baseDepth + 1;
         int leafFieldCount = CountLeafFields(header.Fields!);
 
-        for (int i = 0; i < header.Length; i++)
+        for (var line = cursor.PeekAtDepth(rowDepth);
+             line != null && ToonParser.IsTabularRow(line.Content, header.Delimiter);
+             line = cursor.PeekAtDepth(rowDepth))
         {
-            var line = cursor.PeekAtDepth(expectedDepth);
-            if (line == null)
-            {
-                if (options.Strict)
-                {
-                    ValidationUtils.AssertExpectedCount(header.Length, i, "tabular rows");
-                }
-                break;
-            }
-
             cursor.Advance();
 
             var values = ToonParser.ParseDelimitedValues(line.Content, header.Delimiter, options.LegacyCompatibility);
             var primitives = ToonParser.MapRowValuesToPrimitives(values);
 
-            // Spec §9.3: in strict mode, each row's cell count MUST equal
-            // the header's leaf-field count (the depth-first, pre-order
-            // count across any nested field groups, not just the
-            // top-level field count).
-            if (options.Strict)
-            {
-                ValidationUtils.AssertExpectedCount(leafFieldCount, primitives.Length, "tabular row cells");
-            }
+            // The leaf-field count runs depth-first, pre-order across any nested field
+            // groups, not just over the top-level fields.
+            ValidationUtils.AssertExpectedCount(leafFieldCount, primitives.Length, "tabular row cells");
 
             int cellIndex = 0;
             rows.Add(BuildTabularRowElement(header.Fields!, primitives, ref cellIndex));
@@ -373,7 +357,7 @@ internal static class ToonDecoder
 
         if (options.Strict)
         {
-            ValidationUtils.ValidateNoExtraTabularRows(header.Length, rows.Count);
+            ValidationUtils.AssertExpectedCount(header.Length, rows.Count, "tabular rows");
         }
 
         return JsonDocument.Parse(JsonSerializer.Serialize(rows)).RootElement;
