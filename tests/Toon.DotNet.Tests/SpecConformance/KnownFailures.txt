@@ -18,10 +18,10 @@
 # own output); now 102 fixture cases (83 decode, 19 encode); phase sizes P2=52 P3=28 P4=3 P5=19.
 # 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
+# 2026-12-18 (phase 4, number tokens): decode/numbers#10-#12 and the two gap/E2 tests removed; now 9 fixture
+# cases (0 decode, 9 encode), all phase 5, plus the supplementary gap tests below.
+
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings
-decode/numbers#11  P4 E2 §4 treats leading-plus tokens in array as strings
-decode/numbers#12  P4 E2 §4 treats Infinity, NaN, and case variants of literals as strings
 encode/arrays-nested#7  P5 G1 §9.1 encodes empty root-level array
 encode/arrays-objects#5  P5 G1 §10 places empty arrays on the hyphen line when first and at field depth when later
 encode/arrays-primitive#1  P5 G1 §9.1 encodes empty arrays
@@ -33,8 +33,6 @@ encode/primitives#13  P5 F1 §7.2 keeps a string with an interior hyphen or hash
 encode/whitespace#2  P5 F1 §7.2 leaves non-ASCII whitespace unquoted
 
 # ---- Supplementary gap tests (SpecGapTests.cs) ---------------------------------------------
-gap/E2-infinity-and-nan-are-strings  P4 E2 Infinity/NaN decode as strings (today: JsonReaderException)
-gap/E2-number-tokens-keep-exact-text  P4 E2 number tokens keep their exact text: 1e999 and 99999999999999999999 (today: crash / lossy 1E+20) and in-range 9.99, 3.14, 0.1 (today: 9.9900000000000002 ...)
 gap/F3-unpaired-surrogate-throws  P5 F3 unpaired surrogate in a value or key is an encode error
 gap/F5-exponent-form-lowercase-signed  P5 F5 1e-7 not 1e-07 (spec SHOULD, not MUST)
 gap/H1-invalid-utf8-throws-in-both-modes  P6 H1 non-strict stream decode must throw, not substitute U+FFFD

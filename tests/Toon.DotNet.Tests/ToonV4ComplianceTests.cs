@@ -1007,20 +1007,20 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void RoundTrip_StringLeadingPlusInteger_V3SpecVersion_KnownGap_CorruptsToNumber()
+    public void RoundTrip_StringLeadingPlusInteger_V3SpecVersion_PreservesStringType()
     {
-        // Documents the known, spec-acknowledged v3.3.2 gap this fix
-        // closes under V4: under genuine V3 output, "+5" round-trips
-        // incorrectly as the number 5, not the string "+5". This is
-        // intentional — V3 means "reproduce v3.3.2," gap included — not
-        // a regression to chase.
+        // Under V3 the encoder still writes "+5" unquoted (v3.3.2's own regex let it through), which
+        // used to decode as the number 5. Spec 4.4 §4 says a leading plus is not a number (phase 4,
+        // gap E2), so the decoder now reads the unquoted token as the string it was.
         var data = new { x = "+5" };
         var encodeOptions = new EncodeOptions { SpecVersion = ToonSpecVersion.V3 };
 
+        Assert.Contains("x: +5", Toon.Encode(data, encodeOptions));
+
         var roundTripped = Toon.RoundTrip(data, encodeOptions);
 
-        Assert.Equal(System.Text.Json.JsonValueKind.Number, roundTripped.GetProperty("x").ValueKind);
-        Assert.Equal(5, roundTripped.GetProperty("x").GetInt32());
+        Assert.Equal(System.Text.Json.JsonValueKind.String, roundTripped.GetProperty("x").ValueKind);
+        Assert.Equal("+5", roundTripped.GetProperty("x").GetString());
     }
 
     [Fact]

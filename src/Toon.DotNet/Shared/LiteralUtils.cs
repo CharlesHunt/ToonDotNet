@@ -67,60 +67,174 @@ internal static class LiteralUtils
     }
 
     /// <summary>
-    /// Attempts to parse a string as a number.
+    /// Attempts to read a token as a number (spec §4, decision 4 of TOON_V4_4.md).
     /// </summary>
-    /// <param name="value">The string value to parse.</param>
-    /// <param name="element">The resulting JsonElement if parsing succeeds.</param>
-    /// <returns>True if parsing succeeded, false otherwise.</returns>
+    /// <remarks>
+    /// A token is a number only when it matches `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?` in ASCII;
+    /// `.5`, `1.`, `+1`, `Infinity`, `NaN`, `0x10`, `1_000` and non-ASCII digits are not, and the caller
+    /// reads them as strings. A number keeps its value in the shortest form that round-trips (`1.5000` becomes
+    /// `1.5`, `1e6` becomes `1000000`), unless that would change it: a token that does not fit a 64-bit
+    /// integer or a finite double without losing digits (`99999999999999999999`, `1e999`) keeps its exact text.
+    /// </remarks>
     private static bool TryParseNumber(string value, out JsonElement element)
     {
-        // Spec §4: "05", "0001", "-05" are strings, not numbers (a leading
-        // zero followed by another digit). "0.5", "0e1", "-0.5" (zero
-        // followed by '.' or 'e'/'E') and a lone "0" remain valid numbers.
-        if (HasForbiddenLeadingZero(value))
+        if (!IsNumberToken(value, out bool isInteger))
         {
             element = default;
             return false;
         }
 
-        // Try integer first
-        if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intValue))
+        string text = value;
+
+        if (isInteger)
         {
-            element = JsonDocument.Parse(intValue.ToString(CultureInfo.InvariantCulture)).RootElement;
-            return true;
+            if (int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int intValue))
+                text = intValue.ToString(CultureInfo.InvariantCulture);
+            else if (long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long longValue))
+                text = longValue.ToString(CultureInfo.InvariantCulture);
+            // else: beyond a 64-bit integer, so the exact text stays.
+        }
+        else if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double doubleValue)
+                 && !double.IsInfinity(doubleValue))
+        {
+            // Shortest round-trip text, taken only when it denotes the same number as the token.
+            string shortest = doubleValue.ToString("R", CultureInfo.InvariantCulture);
+            if (DenoteSameNumber(value, shortest))
+                text = shortest;
         }
 
-        // Try long
-        if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long longValue))
-        {
-            element = JsonDocument.Parse(longValue.ToString(CultureInfo.InvariantCulture)).RootElement;
-            return true;
-        }
-
-        // Try double
-        if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double doubleValue))
-        {
-            element = JsonDocument.Parse(doubleValue.ToString("G17", CultureInfo.InvariantCulture)).RootElement;
-            return true;
-        }
-
-        element = default;
-        return false;
+        element = JsonDocument.Parse(text).RootElement;
+        return true;
     }
 
     /// <summary>
-    /// Checks whether a token has a leading zero followed by another digit
-    /// (e.g. "05", "-0001"), which spec §4 excludes from the number grammar.
+    /// Checks a token against the spec §4 grammar, ASCII only, and says whether it has neither fraction nor exponent.
     /// </summary>
-    private static bool HasForbiddenLeadingZero(string value)
+    private static bool IsNumberToken(string value, out bool isInteger)
     {
-        int start = value.Length > 0 && value[0] == '-' ? 1 : 0;
+        isInteger = false;
+        int i = 0, n = value.Length;
 
-        if (value.Length <= start + 1 || value[start] != '0')
+        if (i < n && value[i] == '-')
+            i++;
+
+        if (i >= n)
             return false;
 
-        char next = value[start + 1];
-        return next >= '0' && next <= '9';
+        if (value[i] == '0')
+        {
+            i++;
+        }
+        else if (value[i] >= '1' && value[i] <= '9')
+        {
+            while (i < n && IsAsciiDigit(value[i]))
+                i++;
+        }
+        else
+        {
+            return false;
+        }
+
+        bool plain = true;
+
+        if (i < n && value[i] == '.')
+        {
+            plain = false;
+            i++;
+            int fractionStart = i;
+            while (i < n && IsAsciiDigit(value[i]))
+                i++;
+            if (i == fractionStart)
+                return false;
+        }
+
+        if (i < n && (value[i] == 'e' || value[i] == 'E'))
+        {
+            plain = false;
+            i++;
+            if (i < n && (value[i] == '+' || value[i] == '-'))
+                i++;
+            int exponentStart = i;
+            while (i < n && IsAsciiDigit(value[i]))
+                i++;
+            if (i == exponentStart)
+                return false;
+        }
+
+        if (i != n)
+            return false;
+
+        isInteger = plain;
+        return true;
+    }
+
+    private static bool IsAsciiDigit(char c) => c >= '0' && c <= '9';
+
+    /// <summary>
+    /// True when two number texts (both within the §4 grammar) denote exactly the same number.
+    /// </summary>
+    private static bool DenoteSameNumber(string a, string b)
+    {
+        return TryNormalize(a, out string digitsA, out long exponentA)
+            && TryNormalize(b, out string digitsB, out long exponentB)
+            && digitsA == digitsB
+            && (digitsA.Length == 0 || exponentA == exponentB);
+    }
+
+    /// <summary>
+    /// Reduces a number text to its significant digits and a power of ten (zero has no digits).
+    /// Fails for an exponent too large to compare, which no double can hold anyway.
+    /// </summary>
+    private static bool TryNormalize(string text, out string digits, out long exponent)
+    {
+        var mantissa = new System.Text.StringBuilder(text.Length);
+        long fractionLength = 0;
+        long explicitExponent = 0;
+        int i = text[0] == '-' ? 1 : 0;
+
+        for (; i < text.Length && IsAsciiDigit(text[i]); i++)
+            mantissa.Append(text[i]);
+
+        if (i < text.Length && text[i] == '.')
+        {
+            for (i++; i < text.Length && IsAsciiDigit(text[i]); i++)
+            {
+                mantissa.Append(text[i]);
+                fractionLength++;
+            }
+        }
+
+        if (i < text.Length)
+        {
+            // 'e' or 'E', an optional sign, then digits.
+            i++;
+            bool negative = false;
+            if (text[i] == '+' || text[i] == '-')
+            {
+                negative = text[i] == '-';
+                i++;
+            }
+
+            string exponentDigits = text.Substring(i).TrimStart('0');
+            if (exponentDigits.Length > 15)
+            {
+                // Only a zero mantissa is still comparable.
+                digits = mantissa.ToString().Trim('0');
+                exponent = 0;
+                return digits.Length == 0;
+            }
+
+            if (exponentDigits.Length > 0)
+                explicitExponent = long.Parse(exponentDigits, NumberStyles.None, CultureInfo.InvariantCulture);
+            if (negative)
+                explicitExponent = -explicitExponent;
+        }
+
+        string significant = mantissa.ToString().TrimStart('0');
+        string trimmed = significant.TrimEnd('0');
+        digits = trimmed;
+        exponent = explicitExponent - fractionLength + (significant.Length - trimmed.Length);
+        return true;
     }
 
     /// <summary>
