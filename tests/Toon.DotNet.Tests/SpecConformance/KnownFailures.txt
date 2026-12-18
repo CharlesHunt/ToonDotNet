@@ -19,20 +19,16 @@
 # 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
 decode/indentation-errors#24  P3 C4 §14.4 adopts the depth of a jumped first line in non-strict mode
 decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings
 decode/numbers#11  P4 E2 §4 treats leading-plus tokens in array as strings
 decode/numbers#12  P4 E2 §4 treats Infinity, NaN, and case variants of literals as strings
 encode/arrays-nested#7  P5 G1 §9.1 encodes empty root-level array
-encode/arrays-objects#2  P5 D2 §10 uses list form for objects containing arrays of arrays
-encode/arrays-objects#4  P5 D2 §10 uses list form for nested object arrays with mismatched keys
 encode/arrays-objects#5  P5 G1 §10 places empty arrays on the hyphen line when first and at field depth when later
 encode/arrays-primitive#1  P5 G1 §9.1 encodes empty arrays
 encode/arrays-primitive#2  P5 F4 §9.1 encodes empty string keys for inline arrays
 encode/arrays-primitive#3  P5 F4,G1 §9.1 encodes empty string keys for empty arrays
 encode/arrays-tabular#5  P5 F4 §9.3 encodes tabular arrays with empty string keys
-encode/delimiters#6  P5 G3 §11 encodes nested arrays with pipe delimiter
 encode/objects#30  P5 F1 §7.2 keeps strings that only resemble numbers or literals, a leading byte-order mark, or DEL unquoted
 encode/primitives#13  P5 F1 §7.2 keeps a string with an interior hyphen or hash unquoted
 encode/whitespace#2  P5 F1 §7.2 leaves non-ASCII whitespace unquoted

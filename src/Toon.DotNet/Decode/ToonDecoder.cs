@@ -210,7 +210,7 @@ internal static class ToonDecoder
     /// <summary>
     /// Decodes an array from header information.
     /// </summary>
-    private static JsonElement DecodeArrayFromHeader(ArrayHeaderInfo header, JsonElement[]? inlineValues, LineCursor cursor, int baseDepth, DecodeOptions options)
+    private static JsonElement DecodeArrayFromHeader(ArrayHeaderInfo header, JsonElement[]? inlineValues, LineCursor cursor, int baseDepth, DecodeOptions options, bool shallowFirstField = false)
     {
         // Handle inline values
         if (inlineValues != null)
@@ -228,9 +228,12 @@ internal static class ToonDecoder
         int? firstLine = cursor.Peek()?.LineNumber;
 
         // Handle tabular arrays (with fields)
+        // A first-field array at the shallow depth (legacy shapes 4 and 5) shares its depth with the
+        // object's other fields, so only the declared count says where it ends.
+        int? limit = shallowFirstField ? header.Length : null;
         JsonElement result = header.Fields != null
-            ? DecodeTabularArray(header, cursor, baseDepth, options)
-            : DecodeListArray(header, cursor, baseDepth, options);
+            ? DecodeTabularArray(header, cursor, baseDepth, options, limit)
+            : DecodeListArray(header, cursor, baseDepth, options, limit);
 
         if (options.Strict && firstLine != null)
         {
@@ -324,14 +327,14 @@ internal static class ToonDecoder
     /// the end of input. The declared length is only checked, and only in strict mode
     /// (§14.4); the width of each row is checked in both modes (§14.1).
     /// </summary>
-    private static JsonElement DecodeTabularArray(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options)
+    private static JsonElement DecodeTabularArray(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options, int? limit = null)
     {
         var rows = new List<JsonElement>();
         int rowDepth = baseDepth + 1;
         int leafFieldCount = CountLeafFields(header.Fields!);
 
         for (var line = cursor.PeekAtDepth(rowDepth);
-             line != null && ToonParser.IsTabularRow(line.Content, header.Delimiter);
+             line != null && (limit == null || rows.Count < limit) && ToonParser.IsTabularRow(line.Content, header.Delimiter);
              line = cursor.PeekAtDepth(rowDepth))
         {
             cursor.Advance();
@@ -404,12 +407,12 @@ internal static class ToonDecoder
     /// shallower line, at the first line at item depth that is not a list item, or at the
     /// end of input. The declared length is only checked, and only in strict mode (§14.4).
     /// </summary>
-    private static JsonElement DecodeListArray(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options)
+    private static JsonElement DecodeListArray(ArrayHeaderInfo header, LineCursor cursor, int baseDepth, DecodeOptions options, int? limit = null)
     {
         var items = new List<JsonElement>();
         int itemDepth = baseDepth + 1;
 
-        for (var line = cursor.PeekAtDepth(itemDepth); line != null; line = cursor.PeekAtDepth(itemDepth))
+        for (var line = cursor.PeekAtDepth(itemDepth); line != null && (limit == null || items.Count < limit); line = cursor.PeekAtDepth(itemDepth))
         {
             // A bare "-" is an empty-object item (spec §10); it is how this library's
             // encoder writes one, so it has no "- " prefix to match.
@@ -462,6 +465,42 @@ internal static class ToonDecoder
     }
 
     /// <summary>
+    /// Says whether the items or rows of an array that is the first field of a list-item object
+    /// stand at itemDepth+1, where this library used to write them, instead of itemDepth+2 where
+    /// spec §10 puts them (TOON_V4_4.md decision 2, shapes 4 and 5): the array has nothing at
+    /// itemDepth+2, and its next line, at itemDepth+1, looks like what it holds, an item
+    /// (<c>- x</c>) for a list and a row for a table. A count of zero declares nothing to read.
+    /// With <see cref="DecodeOptions.AcceptLegacyToonDotNetFormats"/> the array is read that way;
+    /// without it the document is rejected.
+    /// </summary>
+    private static bool LooksShallowFirstFieldArray(ArrayHeaderParseResult first, LineCursor cursor, int itemDepth)
+    {
+        var header = first.Header;
+        if (first.InlineValues != null || header.Length < 1 || cursor.PeekAtDepth(itemDepth + 2) != null)
+        {
+            return false;
+        }
+
+        var next = cursor.PeekAtDepth(itemDepth + 1);
+        if (next == null)
+        {
+            return false;
+        }
+
+        if (header.Fields == null)
+        {
+            return next.Content.Length == 1 && next.Content[0] == Constants.ListItemMarker
+                || next.Content.StartsWith(Constants.ListItemPrefix, StringComparison.Ordinal);
+        }
+
+        // An encoder quotes a value that has a colon or starts with "- ", so a row it wrote has
+        // no unquoted colon and is not an item. A line with one is the object's next field.
+        return !ToonParser.HasUnquotedColon(next.Content)
+            && !next.Content.StartsWith(Constants.ListItemPrefix, StringComparison.Ordinal)
+            && next.Content != "-";
+    }
+
+    /// <summary>
     /// Decodes the item on a "- " line, together with any scope it opens.
     /// </summary>
     private static JsonElement DecodeListItem(ParsedLine line, LineCursor cursor, int itemDepth, DecodeOptions options)
@@ -496,21 +535,37 @@ internal static class ToonDecoder
 
         if (ToonParser.IsObjectFirstFieldAfterHyphen(itemContent))
         {
-            // Object starting on this line. A tabular array or a keyed table as the
-            // first field is special-cased per spec §10: its rows or entries
-            // sit at hyphenDepth+2, not hyphenDepth+1, so they don't
-            // collide with this object's remaining fields (read
-            // below at itemDepth+1).
+            // Object starting on this line. Spec §10: a first field on the hyphen line
+            // stands at itemDepth+1, so what an array or keyed table opens there (items,
+            // rows or entries) sits at itemDepth+2, clear of this object's remaining
+            // fields (read below at itemDepth+1).
             var firstFieldHeader = ToonParser.ParseArrayHeaderLine(itemContent, Constants.DefaultDelimiter, options.Strict, options.LegacyCompatibility, options.AcceptLegacyToonDotNetFormats);
             string key;
             JsonElement value;
 
-            if (firstFieldHeader != null && firstFieldHeader.Header.Key != null && firstFieldHeader.Header.Fields != null)
+            if (firstFieldHeader != null && firstFieldHeader.Header.Key != null)
             {
                 key = firstFieldHeader.Header.Key;
-                value = firstFieldHeader.Header.IsKeyedTabular
-                    ? DecodeKeyedTabularObject(firstFieldHeader.Header, cursor, itemDepth + 1, options)
-                    : DecodeArrayFromHeader(firstFieldHeader.Header, firstFieldHeader.InlineValues, cursor, itemDepth + 1, options);
+                if (firstFieldHeader.Header.IsKeyedTabular)
+                {
+                    value = DecodeKeyedTabularObject(firstFieldHeader.Header, cursor, itemDepth + 1, options);
+                }
+                else
+                {
+                    bool shallow = LooksShallowFirstFieldArray(firstFieldHeader, cursor, itemDepth);
+                    if (shallow && !options.AcceptLegacyToonDotNetFormats)
+                    {
+                        // Reading the lines as the object's next fields would hand back different
+                        // data in non-strict mode (an item "- id: 1" is a field named "- id").
+                        throw new InvalidOperationException(
+                            $"Line {line.LineNumber}: the items or rows of array '{key}' stand at depth {itemDepth + 1}, " +
+                            $"but spec §10 puts them at depth {itemDepth + 2}. Set DecodeOptions.AcceptLegacyToonDotNetFormats " +
+                            "to read a document written that way.");
+                    }
+
+                    value = DecodeArrayFromHeader(firstFieldHeader.Header, firstFieldHeader.InlineValues, cursor,
+                        shallow ? itemDepth : itemDepth + 1, options, shallow);
+                }
             }
             else
             {

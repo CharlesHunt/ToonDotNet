@@ -41,6 +41,13 @@ public class ListItemFirstFieldObjectRoundTripTests
         JsonElement input = JsonDocument.Parse(json).RootElement;
         string toon = Toon.Encode(input, encode);
 
+        // V3 keeps list-array items one level shallower than the spec (decision 8), which needs the option.
+        if (encode?.SpecVersion == ToonSpecVersion.V3)
+        {
+            decode ??= new DecodeOptions();
+            decode.AcceptLegacyToonDotNetFormats = true;
+        }
+
         JsonElement actual;
         try
         {

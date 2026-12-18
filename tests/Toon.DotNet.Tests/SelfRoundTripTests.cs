@@ -38,6 +38,11 @@ public class SelfRoundTripTests
         string toon = Toon.Encode(input, options);
         try
         {
+            // V3 keeps list-array items at the depth that released readers understand (decision 8),
+            // which the default decoder rejects.
+            decode ??= new DecodeOptions();
+            if (options.SpecVersion == ToonSpecVersion.V3)
+                decode.AcceptLegacyToonDotNetFormats = true;
             JsonElement actual = Toon.Decode(toon, decode);
             return Canon(input) == Canon(actual)
                 ? null
