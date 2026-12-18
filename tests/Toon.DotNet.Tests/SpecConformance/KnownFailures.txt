@@ -19,32 +19,18 @@
 # 2026-12-17 (phase 2a, header grammar): 33 P2 cases removed; now 69 fixture cases (50 decode,
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
-decode/arrays-nested#18  P3 C1 §14.4 keeps every list item when the count mismatches in non-strict mode
-decode/arrays-nested#24  P3 C1 §14.4 keeps list items under a legacy [0] header in non-strict mode
 decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
 decode/arrays-primitive#15  P3 E1 §9.3 decodes the inline element [] as a string, not an empty array
 decode/arrays-tabular#15  P3 C1 §14.4 keeps every row when the count mismatches in non-strict mode
 decode/arrays-tabular#18  P3 C2 §14.1 throws on a row missing a nested field group's cells in non-strict mode
 decode/arrays-tabular#19  P3 C2 §14.1 throws on a row with more cells than fields in non-strict mode
-decode/indentation-errors#20  P3 C3 §8 throws on an over-indented line under a primitive field in non-strict mode
-decode/indentation-errors#21  P3 C3 §8 throws on an over-indented line after tabular rows in non-strict mode
-decode/indentation-errors#22  P3 C3 §8 throws on an over-indented line after keyed entry rows in non-strict mode
 decode/indentation-errors#24  P3 C4 §14.4 adopts the depth of a jumped first line in non-strict mode
-decode/indentation-errors#25  P3 C4 §14.4 throws on a line above the adopted depth in non-strict mode
-decode/indentation-errors#26  P3 C4 §14.4 throws on a line above the adopted entry depth in non-strict mode
-decode/indentation-errors#27  P3 C4 §14.4 throws on a line above the adopted row depth in non-strict mode
-decode/indentation-errors#28  P3 C3 §8 throws on an over-indented line under a primitive list item in non-strict mode
-decode/indentation-errors#29  P3 C3 §9.4 throws on a non-list-item line at item depth in non-strict mode
-decode/indentation-errors#30  P3 C3 §14.4 throws on an over-indented line under a list-item field in non-strict mode
-decode/indentation-errors#31  P3 C3 §14.4 throws on an over-indented line under a list-item inline array in non-strict mode
 decode/objects-keyed#11  P3 D3 §10 parses a keyed header on a hyphen line
 decode/objects-keyed#15  P3 C2 §9.5 throws on an entry-depth line without a colon in non-strict mode
 decode/objects-keyed#16  P3 C2 §14.1 throws on an entry row with fewer cells than fields in non-strict mode
 decode/objects-keyed#8  P3 E1 §9.5 decodes the cell token [] as a string, not an empty array
-decode/root-form#6  P3 C3 §5 throws on trailing content after a root array in non-strict mode
 decode/validation-errors#32  P3 C5 §14.3 throws on duplicate keys within a list-item object in strict mode
 decode/validation-errors#51  P3 C5 §14.3 throws on a list-item first-field header key repeated by a later header
-decode/validation-errors#70  P3 C3 §5.2 throws on a bare token line inside an array scope in non-strict mode
 decode/validation-errors#81  P3 C2 §9.3 throws on a key-value line at row depth inside a tabular array
 decode/validation-errors#98  P3 C2 §9.3 throws on a key-value line among tabular rows that breaks the declared count
 decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings

@@ -673,15 +673,15 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_DepthJumpDirectlyUnderObjectField_NonStrictMode_DoesNotThrow()
+    public void Decode_DepthJumpDirectlyUnderObjectField_NonStrictMode_Throws()
     {
         string toon = "a:\n    b: 1";
 
         var options = new DecodeOptions { Strict = false };
 
-        var result = Toon.Decode(toon, options);
-
-        Assert.NotEqual(default, result.ValueKind);
+        // TOON_V4_4.md C3: nothing is dropped silently. C4 (depth-jump recovery) is still
+        // to come, and will decode this as a nested object.
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, options));
     }
 
     [Fact]
@@ -696,15 +696,14 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_OverIndentedLineAfterPrimitiveField_NonStrictMode_DoesNotThrow()
+    public void Decode_OverIndentedLineAfterPrimitiveField_NonStrictMode_Throws()
     {
         string toon = "a: 1\n  b: 2";
 
         var options = new DecodeOptions { Strict = false };
 
-        var result = Toon.Decode(toon, options);
-
-        Assert.NotEqual(default, result.ValueKind);
+        // TOON_V4_4.md C3: an error in both modes since phase 3.
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, options));
     }
 
     [Fact]
@@ -726,15 +725,14 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_TrailingContentAfterCompletedRootArray_NonStrictMode_DoesNotThrow()
+    public void Decode_TrailingContentAfterCompletedRootArray_NonStrictMode_Throws()
     {
         string toon = "[2]: 1,2\nextra: 1";
 
         var options = new DecodeOptions { Strict = false };
 
-        var result = Toon.Decode(toon, options);
-
-        Assert.NotEqual(default, result.ValueKind);
+        // TOON_V4_4.md C3: an error in both modes since phase 3.
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, options));
     }
 
     [Fact]
