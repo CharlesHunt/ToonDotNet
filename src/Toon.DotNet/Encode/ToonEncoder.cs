@@ -99,9 +99,9 @@ internal static class ToonEncoder
                 // Spec §9.5 (v4.0.0 RFC #57): encoders MUST use keyed
                 // tabular form for an object-field-position object of
                 // uniform objects (an array element never qualifies —
-                // §10 — so this detection is intentionally not wired
-                // into the list-item encoding paths below). V3 never
-                // qualifies — see ExtractKeyedTabularHeader.
+                // §10 — but a list-item object's first field does,
+                // see EncodeObjectAsListItem). V3 never qualifies — see
+                // ExtractKeyedTabularHeader.
                 var keyedFields = ExtractKeyedTabularHeader(value, options.SpecVersion, out var entries);
                 if (keyedFields != null)
                 {
@@ -165,10 +165,14 @@ internal static class ToonEncoder
     /// entry count and field list, followed by one "entrykey: cells" row
     /// per entry in encounter order (spec §9.5).
     /// </summary>
-    private static void EncodeObjectAsKeyedTabular(string? key, JsonProperty[] entries, TabularField[] fields, LineWriter writer, int depth, EncodeOptions options)
+    private static void EncodeObjectAsKeyedTabular(string? key, JsonProperty[] entries, TabularField[] fields, LineWriter writer, int depth, EncodeOptions options, bool onHyphenLine = false)
     {
         string header = Primitives.FormatKeyedHeader(entries.Length, key, options.Delimiter, fields);
-        writer.Push(depth, header);
+
+        // Spec §10: a first field on a hyphen line stands one level below the hyphen, so its
+        // entries sit two levels below it, clear of the item's other fields.
+        writer.Push(depth, onHyphenLine ? Constants.ListItemPrefix + header : header);
+        int entryDepth = onHyphenLine ? depth + 2 : depth + 1;
 
         foreach (var entry in entries)
         {
@@ -177,7 +181,7 @@ internal static class ToonEncoder
 
             string joinedValue = Primitives.EncodeAndJoinPrimitives(values.ToArray(), options.Delimiter, options.SpecVersion);
             string encodedEntryKey = Primitives.EncodeKey(entry.Name);
-            writer.Push(depth + 1, $"{encodedEntryKey}: {joinedValue}");
+            writer.Push(entryDepth, $"{encodedEntryKey}: {joinedValue}");
         }
     }
 
@@ -554,8 +558,18 @@ internal static class ToonEncoder
             }
             else
             {
-                writer.Push(depth, $"{Constants.ListItemPrefix}{encodedKey}:");
-                EncodeObject(firstValue, writer, depth + 2, options);
+                // Spec §9.5, §10: the first field is an object-field position, so a uniform
+                // object is written as a keyed table, on the hyphen line. V3 never qualifies.
+                var keyedFields = ExtractKeyedTabularHeader(firstValue, options.SpecVersion, out var entries);
+                if (keyedFields != null)
+                {
+                    EncodeObjectAsKeyedTabular(firstProperty.Name, entries, keyedFields, writer, depth, options, onHyphenLine: true);
+                }
+                else
+                {
+                    writer.Push(depth, $"{Constants.ListItemPrefix}{encodedKey}:");
+                    EncodeObject(firstValue, writer, depth + 2, options);
+                }
             }
         }
 
