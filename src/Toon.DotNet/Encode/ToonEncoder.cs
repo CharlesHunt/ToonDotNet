@@ -482,6 +482,22 @@ internal static class ToonEncoder
     }
 
     /// <summary>
+    /// The bracket segment of a list-form header, with the delimiter declared (spec §6, §11.1).
+    /// A hand-built header, because <see cref="Primitives.FormatHeader"/> leaves out an empty key.
+    /// </summary>
+    private static string ListHeaderSegment(int count, EncodeOptions options) =>
+        options.Delimiter == Constants.DefaultDelimiter ? $"[{count}]" : $"[{count}{options.Delimiter}]";
+
+    /// <summary>
+    /// How far below the hyphen the items of a list-form array that is a first field are written.
+    /// Spec §10: a first field stands one level below the hyphen, so its items sit two levels below
+    /// it. <see cref="ToonSpecVersion.V3"/> keeps one level, the depth released readers understand
+    /// (TOON_V4_4.md decision 8).
+    /// </summary>
+    private static int FirstFieldItemOffset(EncodeOptions options) =>
+        options.SpecVersion == ToonSpecVersion.V3 ? 1 : 2;
+
+    /// <summary>
     /// Encodes an object as a list item.
     /// </summary>
     private static void EncodeObjectAsListItem(JsonElement obj, LineWriter writer, int depth, EncodeOptions options)
@@ -529,10 +545,10 @@ internal static class ToonEncoder
                 else
                 {
                     // Fall back to list format for non-uniform arrays of objects
-                    writer.Push(depth, $"{Constants.ListItemPrefix}{encodedKey}[{arrayElements.Length}]:");
+                    writer.Push(depth, $"{Constants.ListItemPrefix}{encodedKey}{ListHeaderSegment(arrayElements.Length, options)}:");
                     foreach (var item in arrayElements)
                     {
-                        EncodeObjectAsListItem(item, writer, depth + 1, options);
+                        EncodeObjectAsListItem(item, writer, depth + FirstFieldItemOffset(options), options);
                     }
                 }
             }
@@ -540,12 +556,11 @@ internal static class ToonEncoder
             {
                 // Complex arrays on separate lines
                 var elements = firstValue.EnumerateArray().ToArray();
-                writer.Push(depth, $"{Constants.ListItemPrefix}{encodedKey}[{elements.Length}]:");
+                writer.Push(depth, $"{Constants.ListItemPrefix}{encodedKey}{ListHeaderSegment(elements.Length, options)}:");
 
-                // Encode array contents at depth + 1
                 foreach (var item in elements)
                 {
-                    EncodeListItemValue(item, writer, depth + 1, options);
+                    EncodeListItemValue(item, writer, depth + FirstFieldItemOffset(options), options);
                 }
             }
         }

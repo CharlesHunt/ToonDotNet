@@ -104,12 +104,14 @@ public class DecodeOptions
     /// successful decodes: a document that decodes without it decodes to the same
     /// value with it.
     /// <para>
-    /// It currently affects three forms: a comma-separated field list under a tab or
+    /// It currently affects five forms: a comma-separated field list under a tab or
     /// pipe delimiter, such as <c>items[2|]{sku,qty}:</c>; the <c>#</c> length marker
-    /// on an array header, such as <c>items[#2]:</c>; and a tabular header without a
-    /// key inside a list item, such as <c>- [2]{sku,qty}:</c>. Encoding with
-    /// <see cref="ToonSpecVersion.V3"/> still writes the first, so reading that output
-    /// needs this option.
+    /// on an array header, such as <c>items[#2]:</c>; a tabular header without a
+    /// key inside a list item, such as <c>- [2]{sku,qty}:</c>; and the items or rows of an
+    /// array that is the first field of a list item written one level too shallow, such as
+    /// <c>- tags[2]:</c> followed by <c>    - a</c> (the specification puts them one level
+    /// deeper). Encoding with <see cref="ToonSpecVersion.V3"/> still writes the first and
+    /// the last for list-form arrays, so reading that output needs this option.
     /// </para>
     /// <para>
     /// It is meant for reading old data and is independent of

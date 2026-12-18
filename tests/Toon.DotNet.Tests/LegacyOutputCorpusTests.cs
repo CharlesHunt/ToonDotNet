@@ -3,10 +3,9 @@ using System.Text.Json;
 namespace ToonFormat.Tests;
 
 // Output that published versions really wrote (Fixtures/legacy-output, see its README),
-// kept so that TOON_V4_4.md decision 2 is proven against real bytes. These tests pin what
-// the decoder does with it TODAY. As each step of the phase order starts rejecting a shape,
-// move that shape's records to: rejected by default, and equal to the input with
-// DecodeOptions.AcceptLegacyToonDotNetFormats = true.
+// kept so that TOON_V4_4.md decision 2 is proven against real bytes. Every record holds at
+// least one of the five shapes, which the decoder rejects by default and reads back to the
+// input with DecodeOptions.AcceptLegacyToonDotNetFormats = true.
 public class LegacyOutputCorpusTests
 {
     private sealed record Saved(string Name, string[] Writers, int[] Shapes, JsonElement Input, string Toon);
@@ -23,17 +22,8 @@ public class LegacyOutputCorpusTests
     private static IEnumerable<object[]> Names(Func<Saved, bool> filter) =>
         Corpus.Values.Where(filter).Select(r => new object[] { r.Name });
 
-    // The shapes the decoder already rejects by default. Shape 5 is not readable at all yet.
-    public static IEnumerable<object[]> NeedingTheOption =>
-        Names(r => !r.Shapes.Contains(5) && IsRejectedByDefault(r));
-
-    public static IEnumerable<object[]> ReadableByDefault =>
-        Names(r => !r.Shapes.Contains(5) && !IsRejectedByDefault(r));
-
-    private static bool IsRejectedByDefault(Saved r) => r.Shapes.Contains(1) || r.Shapes.Contains(2) || r.Shapes.Contains(3);
-
-    public static IEnumerable<object[]> FirstFieldTabularAtShallowDepth =>
-        Names(r => r.Shapes.Contains(5));
+    // Every record holds at least one of the five shapes, and the default decoder rejects all five.
+    public static IEnumerable<object[]> NeedingTheOption => Names(_ => true);
 
     private static void DecodesToInput(Saved saved, DecodeOptions options) =>
         Assert.Equal(
@@ -53,27 +43,6 @@ public class LegacyOutputCorpusTests
         }
     }
 
-    [Theory]
-    [MemberData(nameof(ReadableByDefault))]
-    public void Shapes_not_yet_rejected_decode_with_or_without_the_option(string name)
-    {
-        Saved saved = Corpus[name];
-        foreach (bool strict in new[] { true, false })
-        foreach (bool legacyFormats in new[] { false, true })
-            DecodesToInput(saved, new DecodeOptions { Strict = strict, AcceptLegacyToonDotNetFormats = legacyFormats });
-    }
-
-    // It must at least fail loudly: returning different data would be worse than an error.
-    [Theory]
-    [MemberData(nameof(FirstFieldTabularAtShallowDepth))]
-    public void Shape_5_is_not_readable_yet(string name)
-    {
-        Saved saved = Corpus[name];
-        foreach (bool strict in new[] { true, false })
-        foreach (bool legacyFormats in new[] { false, true })
-            Assert.ThrowsAny<Exception>(() => Toon.Decode(saved.Toon,
-                new DecodeOptions { Strict = strict, AcceptLegacyToonDotNetFormats = legacyFormats }));
-    }
 
     // Records must not quietly disappear: the counts change only with the corpus README.
     [Theory]

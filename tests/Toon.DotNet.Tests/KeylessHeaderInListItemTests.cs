@@ -109,9 +109,9 @@ public class KeylessHeaderInListItemTests
             string toon = Toon.Encode(source.RootElement,
                 new EncodeOptions { SpecVersion = version, Delimiter = delimiter });
 
-            // V3 keeps comma field lists under tab and pipe, which the root and
-            // keyed-field tables here would use (decision 8).
-            bool legacyFormats = version == ToonSpecVersion.V3 && delimiter != ',';
+            // V3 keeps comma field lists under tab and pipe and list-array items one level
+            // shallower than the spec (decision 8).
+            bool legacyFormats = version == ToonSpecVersion.V3;
             DecodesTo(toon, json, Options(strict: true, legacyFormats));
             DecodesTo(toon, json, Options(strict: false, legacyFormats));
         }

@@ -35,10 +35,10 @@ public class ListScopeTests
     [InlineData("a[0]:\nb: 1", """{"a":[],"b":1}""")]
     [InlineData("o:\n  a[1]:\n    - x\n  b: 1", """{"o":{"a":["x"],"b":1}}""")]
     [InlineData("o:\n  a[1]:\n    - x\nb: 1", """{"o":{"a":["x"]},"b":1}""")]
-    // A list array as a list item's first field, as this library writes it today (items one
-    // level below the hyphen): the next field stands at item depth and ends the list.
-    [InlineData("a[2]:\n  - k[2]:\n    - p\n    - q\n    z: 1\n  - r", """{"a":[{"k":["p","q"],"z":1},"r"]}""")]
-    [InlineData("a[1]:\n  - k[1]:\n    - x: 1\n    z: 2", """{"a":[{"k":[{"x":1}],"z":2}]}""")]
+    // A list array as a list item's first field (spec §10): its items stand two levels below the
+    // hyphen, and the next field, one level below it, ends the list.
+    [InlineData("a[2]:\n  - k[2]:\n      - p\n      - q\n    z: 1\n  - r", """{"a":[{"k":["p","q"],"z":1},"r"]}""")]
+    [InlineData("a[1]:\n  - k[1]:\n      - x: 1\n    z: 2", """{"a":[{"k":[{"x":1}],"z":2}]}""")]
     [InlineData("a[1]:\n  - k[0]:\n    z: 1", """{"a":[{"k":[],"z":1}]}""")]
     public void A_list_ends_at_the_first_line_that_is_not_an_item(string toon, string expected)
     {
