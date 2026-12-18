@@ -20,19 +20,12 @@
 # 19 encode); phase sizes P2=19 P3=28 P4=3 P5=19.
 # ---- Spec fixtures -----------------------------------------------------------------------
 decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
-decode/arrays-primitive#15  P3 E1 §9.3 decodes the inline element [] as a string, not an empty array
-decode/arrays-tabular#15  P3 C1 §14.4 keeps every row when the count mismatches in non-strict mode
-decode/arrays-tabular#18  P3 C2 §14.1 throws on a row missing a nested field group's cells in non-strict mode
-decode/arrays-tabular#19  P3 C2 §14.1 throws on a row with more cells than fields in non-strict mode
 decode/indentation-errors#24  P3 C4 §14.4 adopts the depth of a jumped first line in non-strict mode
 decode/objects-keyed#11  P3 D3 §10 parses a keyed header on a hyphen line
 decode/objects-keyed#15  P3 C2 §9.5 throws on an entry-depth line without a colon in non-strict mode
 decode/objects-keyed#16  P3 C2 §14.1 throws on an entry row with fewer cells than fields in non-strict mode
-decode/objects-keyed#8  P3 E1 §9.5 decodes the cell token [] as a string, not an empty array
 decode/validation-errors#32  P3 C5 §14.3 throws on duplicate keys within a list-item object in strict mode
 decode/validation-errors#51  P3 C5 §14.3 throws on a list-item first-field header key repeated by a later header
-decode/validation-errors#81  P3 C2 §9.3 throws on a key-value line at row depth inside a tabular array
-decode/validation-errors#98  P3 C2 §9.3 throws on a key-value line among tabular rows that breaks the declared count
 decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings
 decode/numbers#11  P4 E2 §4 treats leading-plus tokens in array as strings
 decode/numbers#12  P4 E2 §4 treats Infinity, NaN, and case variants of literals as strings

@@ -330,15 +330,14 @@ public class ToonV4ComplianceTests
     }
 
     [Fact]
-    public void Decode_NestedFieldGroupRow_NonStrictMode_WrongCellCount_DoesNotThrow()
+    public void Decode_NestedFieldGroupRow_NonStrictMode_WrongCellCount_Throws()
     {
         string toon = "orders[1]{id,customer{name,country}}:\n  1,Ada";
 
         var options = new DecodeOptions { Strict = false };
 
-        var result = Toon.Decode(toon, options);
-
-        Assert.NotEqual(default, result.ValueKind);
+        // Spec §14.1 (TOON_V4_4.md C2): row widths are checked in both modes.
+        Assert.Throws<InvalidOperationException>(() => Toon.Decode(toon, options));
     }
 
     [Fact]
