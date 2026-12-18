@@ -21,9 +21,6 @@
 # ---- Spec fixtures -----------------------------------------------------------------------
 decode/arrays-nested#6  P3 D2 §10 parses a list-form array as the first field of a list-item object
 decode/indentation-errors#24  P3 C4 §14.4 adopts the depth of a jumped first line in non-strict mode
-decode/objects-keyed#11  P3 D3 §10 parses a keyed header on a hyphen line
-decode/validation-errors#32  P3 C5 §14.3 throws on duplicate keys within a list-item object in strict mode
-decode/validation-errors#51  P3 C5 §14.3 throws on a list-item first-field header key repeated by a later header
 decode/numbers#10  P4 E2 §4 treats bare-fraction, trailing-dot, and leading-plus tokens as strings
 decode/numbers#11  P4 E2 §4 treats leading-plus tokens in array as strings
 decode/numbers#12  P4 E2 §4 treats Infinity, NaN, and case variants of literals as strings
@@ -36,7 +33,6 @@ encode/arrays-primitive#2  P5 F4 §9.1 encodes empty string keys for inline arra
 encode/arrays-primitive#3  P5 F4,G1 §9.1 encodes empty string keys for empty arrays
 encode/arrays-tabular#5  P5 F4 §9.3 encodes tabular arrays with empty string keys
 encode/delimiters#6  P5 G3 §11 encodes nested arrays with pipe delimiter
-encode/objects-keyed#11  P5 D3 §10 emits a keyed header on the hyphen line when it is the first field of a list item
 encode/objects#30  P5 F1 §7.2 keeps strings that only resemble numbers or literals, a leading byte-order mark, or DEL unquoted
 encode/primitives#13  P5 F1 §7.2 keeps a string with an interior hyphen or hash unquoted
 encode/whitespace#2  P5 F1 §7.2 leaves non-ASCII whitespace unquoted

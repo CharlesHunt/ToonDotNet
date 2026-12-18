@@ -496,8 +496,8 @@ internal static class ToonDecoder
 
         if (ToonParser.IsObjectFirstFieldAfterHyphen(itemContent))
         {
-            // Object starting on this line. A tabular array as the
-            // first field is special-cased per spec §10: its rows
+            // Object starting on this line. A tabular array or a keyed table as the
+            // first field is special-cased per spec §10: its rows or entries
             // sit at hyphenDepth+2, not hyphenDepth+1, so they don't
             // collide with this object's remaining fields (read
             // below at itemDepth+1).
@@ -508,7 +508,9 @@ internal static class ToonDecoder
             if (firstFieldHeader != null && firstFieldHeader.Header.Key != null && firstFieldHeader.Header.Fields != null)
             {
                 key = firstFieldHeader.Header.Key;
-                value = DecodeArrayFromHeader(firstFieldHeader.Header, firstFieldHeader.InlineValues, cursor, itemDepth + 1, options);
+                value = firstFieldHeader.Header.IsKeyedTabular
+                    ? DecodeKeyedTabularObject(firstFieldHeader.Header, cursor, itemDepth + 1, options)
+                    : DecodeArrayFromHeader(firstFieldHeader.Header, firstFieldHeader.InlineValues, cursor, itemDepth + 1, options);
             }
             else
             {
@@ -526,6 +528,13 @@ internal static class ToonDecoder
                 if (nextLine == null) break;
 
                 var (nextKey, nextValue) = DecodeKeyValuePair(nextLine, cursor, itemDepth + 1, options);
+
+                // Spec §14.3: the first field, on the hyphen line, is a sibling of the rest.
+                if (options.Strict)
+                {
+                    ValidationUtils.AssertNoDuplicateKey(objDict.ContainsKey(nextKey), nextKey);
+                }
+
                 objDict[nextKey] = nextValue;
             }
 
